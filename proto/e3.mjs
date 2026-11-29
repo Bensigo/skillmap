@@ -1,0 +1,11 @@
+import { catalog, split, score } from './bench.mjs';
+import { embed, cos } from './embed.mjs';
+const t0 = Date.now();
+const docs = catalog.map((s) => `${s.name.replace(/[-_:]/g, ' ')}: ${s.description.slice(0, 600)}`);
+const dv = await embed(docs);
+console.log('embedded catalog in', Math.round((Date.now() - t0) / 1000), 's, dim', dv[0].length);
+const rows = [...split('tune'), ...split('test')];
+const qs = rows.map((r) => r.query).filter(Boolean);
+const qv = new Map((await embed(qs)).map((v, i) => [qs[i], v]));
+const m = (q, k) => (q ? catalog.map((s, i) => ({ id: s.id, score: cos(qv.get(q), dv[i]) })).sort((a, b) => b.score - a.score).slice(0, k) : []);
+for (const sp of ['tune', 'test']) console.log(sp, JSON.stringify(score(split(sp), m)));

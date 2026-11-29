@@ -1,0 +1,10 @@
+{
+  "name": "skillmap",
+  "version": "0.1.0",
+  "description": "Find the one or two installed agent skills that clearly help with a task.",
+  "type": "module",
+  "bin": { "skillmap": "bin/skillmap.mjs" },
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=22" },
+  "license": "MIT"
+}
