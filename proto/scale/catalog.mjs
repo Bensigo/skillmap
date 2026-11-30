@@ -78,6 +78,7 @@ export function distractors(installed, roots) {
     if (!NAME.test(r.name)) { drop('bad name'); continue; }
     if (r.description.trim().length < 30) { drop('short description'); continue; }
     if (taken.has(r.name) || taken.has(base(r.name))) { drop('installed'); continue; }
+    if (r.name.startsWith('principle-')) { drop('hidden principle'); continue; }
     const nk = sha(r.name.toLowerCase()), dk = sha(r.description.toLowerCase());
     if (seenName.has(nk) || seenDesc.has(dk)) { drop('duplicate'); continue; }
     seenName.add(nk); seenDesc.add(dk);

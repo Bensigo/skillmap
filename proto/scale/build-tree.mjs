@@ -33,9 +33,9 @@ async function askModel(prompt) {
 const t0 = Date.now();
 const res = await sortTree(parseTree(readFileSync(from, 'utf8')), skills, askModel, {
   groups,
-  onStep: (info) => {
-    console.log(`step ${typeof info === 'string' ? info : JSON.stringify(info)}`);
-    if (info?.tree) writeFileSync(out, formatTree(info.tree));
+  onStep: (tree) => {
+    writeFileSync(out, formatTree(tree));
+    console.log(`step saved: ${tree.children.length} top-level nodes`);
   },
 });
 writeFileSync(out, formatTree(res.tree));
