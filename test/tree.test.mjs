@@ -48,7 +48,7 @@ test('a tight budget shows headings breadth first and points at what is hidden',
   assert.match(out, /^## Alpha — domain Alpha work/m);
   assert.match(out, /^## Gamma — domain Gamma work/m);
   assert.match(out, /^### One Alpha — section One/m);
-  assert.match(out, /^→ skillmap map alpha\/one-alpha$/m);
+  assert.match(out, /^### One Alpha — .*\(\d+ skills\) → skillmap map alpha\/one-alpha$/m);
   assert.match(out, /\(\d+ skills\)/);
   assert.doesNotMatch(out, /^#### /m, 'level 3 does not fit, so it is not shown');
 });

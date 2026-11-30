@@ -135,10 +135,9 @@ function drawNode(n, depth, state) {
   const idsShown = leaf && state.leaves.has(n);
   const kidsShown = !leaf && depth + 1 < state.levels;
   const needsHint = leaf ? !idsShown : !kidsShown;
-  const lines = [headingLine(n, depth, needsHint)];
+  const lines = [headingLine(n, depth, needsHint) + (needsHint ? ` ${hint(n.path)}` : '')];
   if (idsShown) lines.push(n.ids.join(', '));
   if (kidsShown) for (const c of n.children) lines.push(...drawNode(c, depth + 1, state));
-  if (needsHint) lines.push(hint(n.path));
   return lines;
 }
 
