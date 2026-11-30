@@ -53,7 +53,7 @@ Paste this into `CLAUDE.md` or `AGENTS.md`:
 
 For tasks about making or changing something in a domain (a library, platform, file type, visual style), look for a skill before starting:
 1. From the user's message alone, before reading anything, write 1-3 short search queries (3-8 words, one per distinct need) in the words a skill description would use.
-2. Run `skillmap map`. Name up to 3 ids that might help. Skills under "New, not yet sorted" are usable as they are; do not run `skillmap sort` (the user runs it after installing skills).
+2. Run `skillmap map`, then `skillmap map <path>` for up to 2 sections marked with →, before naming up to 3 ids that might help. Skills under "New, not yet sorted" are usable as they are; do not run `skillmap sort` (the user runs it after installing skills).
 3. Run `skillmap find --id A --id B "query one" "query two"` (one --id per skill).
 4. Keep 0-2 skills that clearly improve the work and open their SKILL.md. Merely related is noise; none is a good answer. For a "(manual only)" skill, suggest it to the user instead of opening it.
 5. If the user says the output was wrong, run `skillmap feedback ID bad --task "<your queries>"`. If they prefer another skill, run `skillmap feedback PREFERRED good --over REJECTED --task "<your queries>"`.
