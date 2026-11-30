@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { env } from './helpers.mjs';
+
+const N = 3000;
+const WORDS = Array.from({ length: 400 }, (_, i) => `w${i.toString(36)}x`);
+
+test(`map and find stay under 1.5 s with ${N} skills`, () => {
+  const t = env();
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const words = (n) => Array.from({ length: n }, () => WORDS[Math.floor(rnd() * WORDS.length)]).join(' ');
+  const ids = [];
+  for (let i = 0; i < N; i++) {
+    const id = `skill-${i}-${WORDS[i % WORDS.length]}`;
+    ids.push(id);
+    t.addSkill(id, `${words(30)} common shared words for every skill`);
+  }
+  let map = '';
+  for (let d = 0; d < 12; d++) {
+    map += `## Domain ${d} — things in domain ${d}\n`;
+    for (let s = 0; s < 10; s++) map += `### Section ${d}-${s} — leaf\n${ids.slice((d * 10 + s) * 25, (d * 10 + s + 1) * 25).join(', ')}\n`;
+  }
+  mkdirSync(t.data, { recursive: true });
+  writeFileSync(t.mapFile, map);
+
+  for (const args of [['map'], ['map', 'domain-3'], ['find', '--id', ids[5], `${WORDS[3]} ${WORDS[9]} shared words`]]) {
+    t.run(...args); // warm the file cache
+    const start = performance.now();
+    const r = t.run(...args);
+    const ms = performance.now() - start;
+    console.log(`  ${args[0]} (${N} skills): ${Math.round(ms)} ms`);
+    assert.equal(r.code, 0, r.err);
+    assert.ok(ms < 1500, `${args.join(' ')} took ${Math.round(ms)} ms`);
+  }
+});

@@ -1,117 +1,175 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { env, base } from './helpers.mjs';
+import { sortTree } from '../src/sort.mjs';
+import { parseTree, formatTree } from '../src/tree.mjs';
 
+// A fake model command: replies come from replies.json, a list per task name, popped in order.
 function setup() {
   const t = env();
-  base(t);
   const llm = join(t.root, 'llm.mjs');
   const log = join(t.root, 'calls.log');
-  const reply = join(t.root, 'reply.txt');
-  writeFileSync(llm, `import {appendFileSync,readFileSync} from 'node:fs';\nlet p='';for await(const c of process.stdin)p+=c;\nappendFileSync(${JSON.stringify(log)},p.length+'\\n');\nprocess.stdout.write(readFileSync(${JSON.stringify(reply)},'utf8'));\n`);
+  const replies = join(t.root, 'replies.json');
+  writeFileSync(llm, `import {appendFileSync,readFileSync,writeFileSync} from 'node:fs';
+let p='';for await(const c of process.stdin)p+=c;
+const task=p.match(/^TASK: (\\w+)/)[1];
+appendFileSync(${JSON.stringify(log)},task+'\\n');
+const r=JSON.parse(readFileSync(${JSON.stringify(replies)},'utf8'));
+const out=(r[task]??[]).shift()??'';
+writeFileSync(${JSON.stringify(replies)},JSON.stringify(r));
+process.stdout.write(out);
+`);
   t.env = { SKILLMAP_LLM: `node ${llm}` };
-  t.reply = (s) => writeFileSync(reply, s);
-  t.calls = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').length : 0);
+  t.script = (r) => writeFileSync(replies, JSON.stringify(r));
+  t.tasks = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []);
   return t;
 }
 
-const FULL = `\`\`\`markdown
-## Water and 3D — oceans, shaders
-ocean-water, invented-skill
+const BOOT = '```markdown\n## Water and 3D — oceans, shaders\n### Oceans — water shaders\n### Scenes — 3D scenes\n## Web — pages and motion\n### Motion — scroll and animation\n### Hosting — deploy and run\n```';
 
-## Web motion — scroll and animation
-gsap-scroll
-
-## Deploying — hosting
-railway-deploy, secret-tool, design-taste-frontend
-\`\`\``;
-
-test('sort builds the map, then is a no-op without a model call', () => {
+test('sort builds the tree from nothing, files every skill, and a second sort makes no call', () => {
   const t = setup();
-  t.reply(FULL);
+  base(t);
+  t.script({
+    bootstrap: [BOOT],
+    file: [JSON.stringify({
+      'ocean-water': ['water-and-3d/oceans'],
+      'gsap-scroll': ['web/motion', 'water-and-3d/scenes'],
+      'railway-deploy': ['web/hosting'],
+      'secret-tool': ['web/hosting'],
+      'design-taste-frontend': ['web/motion'],
+      invented: ['web/motion'],
+      'ghost-leaf': ['nowhere/at-all'],
+    })],
+  });
   const a = t.run('sort');
   assert.equal(a.code, 0, a.err);
-  assert.equal(t.calls(), 1);
-  const map = t.readMap();
-  assert.match(map, /## Water and 3D — oceans, shaders\nocean-water\n/);
-  assert.doesNotMatch(map, /invented-skill/);
+  assert.deepEqual(t.tasks(), ['bootstrap', 'file']);
+  assert.equal(
+    t.readMap(),
+    '## Water and 3D — oceans, shaders\n### Oceans — water shaders\nocean-water\n### Scenes — 3D scenes\ngsap-scroll\n\n## Web — pages and motion\n### Motion — scroll and animation\ngsap-scroll, design-taste-frontend\n### Hosting — deploy and run\nrailway-deploy, secret-tool\n',
+  );
   const view = t.run('map').out;
   assert.doesNotMatch(view, /not yet sorted/);
-  assert.doesNotMatch(view, /design-taste-frontend-v1/);
+  assert.doesNotMatch(view, /invented|design-taste-frontend-v1/);
 
   const b = t.run('sort');
-  assert.equal(b.code, 0);
+  assert.equal(b.code, 0, b.err);
   assert.match(b.out, /Nothing to sort/);
-  assert.equal(t.calls(), 1);
+  assert.equal(t.tasks().length, 2);
 });
 
-test('sort files only the new skills into existing sections', () => {
+test('sort files only what is new, creates a leaf under a branch, and ignores unknown paths', () => {
   const t = setup();
-  t.reply(FULL);
+  base(t);
+  t.script({
+    bootstrap: [BOOT],
+    file: [JSON.stringify({ 'ocean-water': ['water-and-3d/oceans'], 'gsap-scroll': ['web/motion'], 'railway-deploy': ['web/hosting'], 'secret-tool': ['web/hosting'], 'design-taste-frontend': ['web/motion'] })],
+  });
   t.run('sort');
-  const before = t.readMap();
   t.addSkill('pdf-forms', 'Fill and extract PDF form fields');
   t.addSkill('mystery', 'Unrelated thing nobody sorts');
-  t.reply('Sure! ```json\n{"pdf-forms": "Web motion", "ocean-water": "Deploying", "ghost": "Web motion"}\n``` done');
+  t.script({ file: ['Sure! ```json\n{"pdf-forms": ["web/documents"], "mystery": ["bogus/path"], "ocean-water": ["web/hosting"], "ghost": ["web/motion"]}\n``` done'] });
   const r = t.run('sort');
   assert.equal(r.code, 0, r.err);
-  assert.equal(t.calls(), 2);
   const map = t.readMap();
-  assert.match(map, /## Web motion — scroll and animation\ngsap-scroll, pdf-forms\n/);
-  assert.match(map, /## Water and 3D — oceans, shaders\nocean-water\n/);
-  assert.doesNotMatch(map, /ghost/);
-  assert.ok(map.length > before.length);
-  const view = t.run('map').out;
-  assert.match(view.split('## New, not yet sorted')[1], /mystery/);
-  assert.doesNotMatch(view.split('## New, not yet sorted')[1], /pdf-forms/);
+  assert.match(map, /### Documents\npdf-forms\n/);
+  assert.match(map, /### Oceans — water shaders\nocean-water\n/);
+  assert.doesNotMatch(map, /ghost|mystery/);
+  assert.match(t.run('map').out.split('## New, not yet sorted')[1], /mystery/);
+  assert.match(r.out, /1 skills left unsorted/);
 });
 
-test('sort creates a new section when the model names one', () => {
+test('garbage replies leave map.md as it was and exit nonzero', () => {
   const t = setup();
-  t.reply(FULL);
-  t.run('sort');
-  t.addSkill('pdf-forms', 'Fill and extract PDF form fields');
-  t.reply('{"pdf-forms": "Documents"}');
-  t.run('sort');
-  assert.match(t.readMap(), /## Documents\npdf-forms\n/);
-});
-
-test('a garbage reply leaves map.md untouched and exits nonzero', () => {
-  const t = setup();
-  t.reply(FULL);
+  base(t);
+  t.script({ bootstrap: [BOOT], file: [JSON.stringify({ 'ocean-water': ['water-and-3d/oceans'], 'gsap-scroll': ['web/motion'], 'railway-deploy': ['web/hosting'], 'secret-tool': ['web/hosting'], 'design-taste-frontend': ['web/motion'] })] });
   t.run('sort');
   const before = t.readMap();
   t.addSkill('pdf-forms', 'Fill and extract PDF form fields');
-  for (const junk of ['I cannot help with that.', '{"pdf-forms": ', '[1,2,3]', '{"ghost":"Web motion"}']) {
-    t.reply(junk);
+  for (const junk of ['I cannot help with that.', '{"pdf-forms": ', '[1,2,3]', '{"ghost":["web/motion"]}', '{"pdf-forms": ["nope"]}']) {
+    t.script({ file: [junk] });
     const r = t.run('sort');
     assert.notEqual(r.code, 0, junk);
     assert.equal(t.readMap(), before, junk);
   }
-  assert.match(t.run('map').out, /pdf-forms/);
 });
 
-test('a garbage full-build reply writes no map', () => {
+test('a garbage bootstrap writes no map', () => {
   const t = setup();
-  t.reply('no headings here');
+  base(t);
+  t.script({ bootstrap: ['no headings here'] });
   assert.notEqual(t.run('sort').code, 0);
   assert.equal(t.readMap(), null);
 });
 
 test('a failing model command reports the failure', () => {
   const t = setup();
+  base(t);
   t.env = { SKILLMAP_LLM: 'exit 3' };
   const r = t.run('sort');
   assert.equal(r.code, 1);
   assert.match(r.err, /model command failed/);
 });
 
-test('a full-build reply with backticked, bulleted ids and tight headers still builds the map', () => {
+test('an existing flat map is regrouped, and a big leaf is split, with ids kept', () => {
   const t = setup();
-  t.reply('##Water and 3D — oceans\n- `ocean-water`, **gsap-scroll**\n## Deploying — hosting\n* railway-deploy, `secret-tool`\n');
+  const ids = [];
+  for (let i = 1; i <= 45; i++) {
+    const id = `w-${String(i).padStart(2, '0')}`;
+    ids.push(id);
+    t.addSkill(id, `Widget ${i} ${['p', 'q', 'r', 's', 't', 'u'].map((c) => c + 'zz' + i).join(' ')}`);
+  }
+  t.addSkill('v-1', 'Gadget one pgg1 qgg1 rgg1 sgg1');
+  t.addSkill('v-2', 'Gadget two pgg2 qgg2 rgg2 sgg2');
+  const small = `## S2 — small\nv-1\n## S3 — small\nv-2\n` + Array.from({ length: 14 }, (_, i) => `## S${i + 4} — small\n`).join('');
+  mkdirSync(t.data, { recursive: true });
+  writeFileSync(t.mapFile, `## S1 — big\n${ids.join(', ')}\n${small}`);
+  t.script({
+    split: [JSON.stringify({ sections: [{ name: 'Low', when: 'first half', ids: ids.slice(0, 20) }, { name: 'High', when: 'second half', ids: ids.slice(20, 44) }] })],
+    regroup: [JSON.stringify({ domains: [{ name: 'North', when: 'upper', sections: ['S1', 'S2'] }, { name: 'South', when: 'lower', sections: ['S3'] }] })],
+  });
   const r = t.run('sort');
   assert.equal(r.code, 0, r.err);
-  assert.equal(t.readMap(), '## Water and 3D — oceans\nocean-water, gsap-scroll\n\n## Deploying — hosting\nrailway-deploy, secret-tool\n');
+  assert.deepEqual(t.tasks(), ['split', 'regroup']);
+  const tree = parseTree(t.readMap());
+  assert.deepEqual(tree.children.map((n) => n.name), ['North', 'South']);
+  const s1 = tree.children[0].children[0];
+  assert.deepEqual(s1.children.map((n) => [n.name, n.ids.length]), [['Low', 20], ['High', 24], ['Other', 1]]);
+  assert.deepEqual(s1.children[2].ids, ['w-45']);
+  assert.equal(t.run('sort').out.match(/Nothing to sort/)?.length, 1);
+  assert.equal(t.tasks().length, 2);
+});
+
+test('sortTree: scripted ask, small limits, every step reported, second run asks nothing', async () => {
+  const skills = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, name: `s${i}`, clients: ['claude'], hash: `h${i}`, description: `skill ${i}` }));
+  const seen = [];
+  const ask = (prompt) => {
+    const task = prompt.match(/^TASK: (\w+)/)[1];
+    seen.push(task);
+    if (task === 'bootstrap') return '## A — a\n### A1 — a1\n### A2 — a2\n## B — b\n## C — c\n';
+    if (task === 'file') {
+      const batch = [...prompt.matchAll(/^(s\d) ::/gm)].map((m) => m[1]);
+      return Promise.resolve(JSON.stringify(Object.fromEntries(batch.map((id) => [id, [Number(id.slice(1)) < 6 ? 'a/a1' : 'b']]))));
+    }
+    if (task === 'split') {
+      const ids = [...prompt.matchAll(/^(s\d) ::/gm)].map((m) => m[1]);
+      return JSON.stringify({ sections: [{ name: 'X', when: '', ids: ids.slice(0, 3) }, { name: 'Y', when: '', ids: ids.slice(3) }] });
+    }
+    return JSON.stringify({ domains: [{ name: 'D1', when: '', sections: ['A'] }, { name: 'D2', when: '', sections: ['B', 'C'] }] });
+  };
+  const steps = [];
+  const first = await sortTree({ children: [] }, skills, ask, { limits: { batch: 5, maxLeaf: 4, maxRoot: 2 }, onStep: (t) => steps.push(formatTree(t)) });
+  assert.deepEqual(seen, ['bootstrap', 'file', 'file', 'split', 'regroup']);
+  assert.equal(first.calls, 5);
+  assert.deepEqual(first.unfiled, []);
+  assert.equal(
+    formatTree(first.tree),
+    '## D1\n### A — a\n#### A1 — a1\n##### X\ns0, s1, s2\n##### Y\ns3, s4, s5\n\n## D2\n### B — b\ns6, s7, s8\n',
+  );
+  assert.ok(steps.length >= 5 && new Set(steps).size === steps.length, 'each step changed the tree');
+  const again = await sortTree(first.tree, skills, () => assert.fail('asked'), { limits: { batch: 5, maxLeaf: 4, maxRoot: 2 } });
+  assert.equal(again.calls, 0);
 });

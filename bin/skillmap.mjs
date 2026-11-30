@@ -7,19 +7,19 @@ import { join } from 'node:path';
 import { scan } from '../src/scan.mjs';
 import { buildIndex, tokens } from '../src/bm25.mjs';
 import { duplicateGroups } from '../src/dupes.mjs';
-import { parseMap, formatMap, viewMap, mergeSort, unsortedIds } from '../src/map.mjs';
+import { parseTree, formatTree, renderTree, viewTree, UnknownPath, DEFAULT_BUDGET, leafPaths } from '../src/tree.mjs';
 import { candidates } from '../src/find.mjs';
 import { feedbackFor, parseEvents, formatNote } from '../src/feedback.mjs';
-import { DEFAULT_LLM, fullPrompt, incrementalPrompt, parseFullReply, parseAssignments } from '../src/sort.mjs';
+import { DEFAULT_LLM, sortTree } from '../src/sort.mjs';
 
 const HELP = `skillmap: find the one or two installed agent skills that clearly help with a task
 
 usage:
-  skillmap map                                   print the skill map (sections of skill ids)
+  skillmap map [PATH] [--budget N]               print the skill map; PATH opens one section (default budget ${DEFAULT_BUDGET} characters)
   skillmap find [--id ID]... [FACET]...          print candidates: named ids plus keyword hits per facet query
   skillmap feedback ID good|bad [--over OTHER] --task "TEXT"
                                                  record that a suggestion helped or did not
-  skillmap sort                                  file skills missing from the map into sections (one model call)
+  skillmap sort                                  build or grow the map with model calls; no calls when nothing is new
 
 environment:
   SKILLMAP_HOME   data directory (default ~/.skillmap)
@@ -57,13 +57,18 @@ function parse(argv, options, positionals = true) {
 }
 
 function cmdMap(argv) {
-  parse(argv, {}, false);
+  const { values, positionals } = parse(argv, { budget: { type: 'string' } });
+  if (positionals.length > 1) throw new Usage('map takes at most one PATH');
+  const budget = values.budget === undefined ? DEFAULT_BUDGET : Number(values.budget);
+  if (!Number.isInteger(budget) || budget < 1) throw new Usage(`--budget needs a positive whole number, got "${values.budget}"`);
   const { skills, groups } = load();
-  const map = parseMap(readOr(mapFile()));
-  const view = viewMap(map, skills, groups, feedbackFor(events(), ''));
-  process.stdout.write(formatMap(view));
-  const n = unsortedIds(view).length;
-  if (n) process.stdout.write(`\n${n} skill${n === 1 ? ' is' : 's are'} not sorted yet. Run \`skillmap sort\` to file ${n === 1 ? 'it' : 'them'}.\n`);
+  const tree = parseTree(readOr(mapFile()));
+  try {
+    process.stdout.write(renderTree(tree, { skills, groups, score: feedbackFor(events(), ''), path: positionals[0], budget }));
+  } catch (e) {
+    if (!(e instanceof UnknownPath)) throw e;
+    throw new Usage(`${e.message}\nnearby paths:\n${e.nearby.map((p) => `  ${p}`).join('\n')}`);
+  }
 }
 
 function cmdFind(argv) {
@@ -112,29 +117,18 @@ function askModel(prompt) {
   return r.stdout;
 }
 
-function cmdSort(argv) {
+async function cmdSort(argv) {
   parse(argv, {}, false);
   const { skills, groups } = load();
-  const hasMap = existsSync(mapFile());
-  const map = parseMap(readOr(mapFile()));
-  const byId = new Map(skills.map((s) => [s.id, s]));
-  const fresh = unsortedIds(viewMap(map, skills, groups));
-  if (!fresh.length) return void console.log('Nothing to sort: every installed skill is in the map.');
-
-  if (!hasMap || !map.sections.length) {
-    const next = parseFullReply(askModel(fullPrompt(skills)), new Set(byId.keys()));
-    if (!next) throw new Error('model reply held no usable map; nothing written');
-    writeAtomic(mapFile(), formatMap(next));
-    const left = unsortedIds(viewMap(next, skills, groups)).length;
-    return void console.log(`Built the map: ${next.sections.length} sections.${left ? ` ${left} skills left unsorted; run \`skillmap sort\` again.` : ''}`);
-  }
-
-  const asked = new Set(fresh);
-  const assignments = parseAssignments(askModel(incrementalPrompt(map, fresh.map((id) => byId.get(id)))), asked);
-  const filed = Object.keys(assignments).length;
-  if (!filed) throw new Error('model reply held no usable assignments; map unchanged');
-  writeAtomic(mapFile(), formatMap(mergeSort(map, assignments)));
-  console.log(`Filed ${filed} of ${fresh.length} new skills.${filed < fresh.length ? ` ${fresh.length - filed} left unsorted.` : ''}`);
+  const before = parseTree(readOr(mapFile()));
+  const sections = (t) => leafPaths(t).length;
+  let steps = 0;
+  const onStep = (t) => (steps++, writeAtomic(mapFile(), formatTree(t)));
+  const { tree, calls, unfiled } = await sortTree(before, skills, askModel, { groups, onStep });
+  if (!calls && !steps) return void console.log('Nothing to sort: every installed skill is in the map.');
+  if (!steps) throw new Error('model replies held nothing usable; map unchanged');
+  const wasUnfiled = viewTree(before, skills, groups).fresh.length;
+  console.log(`Sorted with ${calls} model call${calls === 1 ? '' : 's'}: ${wasUnfiled - unfiled.length} skills filed, ${sections(before)} -> ${sections(tree)} sections, ${tree.children.length} top-level.${unfiled.length ? ` ${unfiled.length} skills left unsorted; run \`skillmap sort\` again.` : ''}`);
 }
 
 const COMMANDS = { map: cmdMap, find: cmdFind, feedback: cmdFeedback, sort: cmdSort };
@@ -142,7 +136,7 @@ const [cmd, ...rest] = process.argv.slice(2);
 try {
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') process.stdout.write(HELP);
   else if (!COMMANDS[cmd]) throw new Usage(`unknown command: ${cmd}`);
-  else COMMANDS[cmd](rest);
+  else await COMMANDS[cmd](rest);
 } catch (e) {
   if (e instanceof ShowHelp) {
     process.stdout.write(HELP);
