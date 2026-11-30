@@ -62,7 +62,7 @@ Four ways of choosing skills, run on the same 200 held-out messages at each cata
 | Tree | Reads `skillmap map`, opens up to 2 paths, names up to 3 ids, then `find` and keep at most 2. |
 | Search only | No map: `find` on its queries alone, then keep at most 2. |
 
-Catalog sizes: 708 (installed), 1,655 (plus 947 unique uninstalled skills already on this disk), and about 2,900 if public skill collections are fetched. Queries come from the stored file written from each message alone, so they are the same for every arm. Sonnet plays the agent in every arm.
+Catalog sizes: 708 (installed) and 1,655 (plus 947 unique uninstalled skills already on this disk). On 2026-12-01 the owner chose to use only skills already on this machine, so no public collections are fetched. Above 1,655, accuracy is not measured; tokens per lookup are projected from the measured tokens per skill. Queries come from the stored file written from each message alone, so they are the same for every arm. Sonnet plays the agent in every arm.
 
 Metrics:
 - Found useful: messages where a kept skill was rated useful by one Opus judge, who rates every arm's kept skills per message pooled, shuffled and unlabeled.
