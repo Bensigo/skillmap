@@ -3,3 +3,5 @@ proto/*.local.*
 proto/catalog.json
 node_modules/
 .audit/
+
+proto/scale/data/
