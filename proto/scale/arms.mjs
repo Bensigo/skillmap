@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { data, out, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, findText, REPO } from './lib.mjs';
+import { data, out, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, formatCandidates, REPO } from './lib.mjs';
 import { flatText } from './flat-baseline.mjs';
 
 const ARM = process.env.ARM;
@@ -106,7 +106,7 @@ async function main() {
     const f = facets[k] ?? [];
     const { rows } = tk.candidates({ skills, search: tk.search, groups: tk.groups, ids: picks, facets: f });
     rec.shown = rows.map((r) => r.id);
-    rec.chars.find = rows.length ? findText(rows).length : 0;
+    rec.chars.find = rows.length ? formatCandidates(rows).length : 0;
     if (rows.length) {
       const r = await call(CHOOSE_ASK(task, rows));
       if (r.err) return rec;

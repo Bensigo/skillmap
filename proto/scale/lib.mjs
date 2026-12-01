@@ -2,6 +2,10 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from '
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { formatCandidates } from '../../src/find.mjs';
+import { isProcess } from '../process.mjs';
+
+export { formatCandidates };
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const DATA = join(HERE, 'data');
@@ -21,9 +25,6 @@ export const priv = (name) => join(PRIV, name);
 export const data = (name) => join(DATA, name);
 export const out = (name) => join(OUT, name);
 export const loadCatalog = (n) => readJson(data(`catalog-${n}.json`));
-const isProcess = (id) =>
-  /^(superpowers|pstack|feature-dev|code-review|claude-md-management):/.test(id) ||
-  ['brainstorming', 'grill-me', 'diagnose', 'to-issues', 'code-review', 'security-review', 'deep-research', 'anthropic-skills:deep-research', 'tdd', 'bensigo-ai-workflow'].includes(id);
 
 export const loadMessages = () =>
   SET === 'tune'
@@ -111,13 +112,4 @@ export async function toolkit(skills) {
   const { duplicateGroups } = await srcMod('dupes');
   const { candidates } = await srcMod('find');
   return { skills, search: buildIndex(skills), groups: duplicateGroups(skills), candidates, byId: new Map(skills.map((s) => [s.id, s])) };
-}
-
-export function findText(rows) {
-  return rows
-    .map((r) => {
-      const tags = [r.twins.length && `twins: ${r.twins.join(', ')}`, r.manualOnly && 'manual only', r.clients.length < 2 && `clients: ${r.clients.join(', ')}`].filter(Boolean);
-      return [`### ${r.id}${tags.length ? ` (${tags.join('; ')})` : ''}`, r.path, r.description].join('\n');
-    })
-    .join('\n\n') + '\n';
 }

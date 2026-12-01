@@ -8,8 +8,8 @@ import { scan } from '../src/scan.mjs';
 import { buildIndex, tokens } from '../src/bm25.mjs';
 import { duplicateGroups } from '../src/dupes.mjs';
 import { parseTree, formatTree, renderTree, viewTree, UnknownPath, DEFAULT_BUDGET, leafPaths } from '../src/tree.mjs';
-import { candidates } from '../src/find.mjs';
-import { feedbackFor, parseEvents, formatNote } from '../src/feedback.mjs';
+import { candidates, formatCandidates } from '../src/find.mjs';
+import { feedbackFor, parseEvents } from '../src/feedback.mjs';
 import { DEFAULT_LLM, sortTree } from '../src/sort.mjs';
 
 const HELP = `skillmap: find the one or two installed agent skills that clearly help with a task
@@ -83,15 +83,7 @@ function cmdFind(argv) {
   const { rows, unknown } = candidates({ skills, search: buildIndex(skills), groups, score, ids, facets: positionals });
   for (const id of unknown) process.stderr.write(`unknown id, skipped: ${id}\n`);
   if (!rows.length) return void process.stdout.write('No candidates.\n');
-  process.stdout.write(
-    rows
-      .map((r) => {
-        const tags = [r.twins.length && `twins: ${r.twins.join(', ')}`, r.manualOnly && 'manual only', r.clients.length < 2 && `clients: ${r.clients.join(', ')}`].filter(Boolean);
-        const head = `### ${r.id}${tags.length ? ` (${tags.join('; ')})` : ''}`;
-        return [head, r.path, r.description, r.feedback?.n > 0 && formatNote(r.feedback)].filter(Boolean).join('\n');
-      })
-      .join('\n\n') + '\n',
-  );
+  process.stdout.write(formatCandidates(rows));
 }
 
 function cmdFeedback(argv) {
