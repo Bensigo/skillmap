@@ -6,7 +6,6 @@ import { parseTree, formatTree, slug, findNode, leafPaths } from '../src/tree.mj
 
 const writeMap = (t, text) => (mkdirSync(t.data, { recursive: true }), writeFileSync(t.mapFile, text));
 
-// 3 domains x 3 sections x 2 leaves, 4 skills per leaf, every skill installed.
 function bigTree(t) {
   let map = '';
   for (const d of ['Alpha', 'Beta', 'Gamma']) {

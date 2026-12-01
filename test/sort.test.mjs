@@ -6,7 +6,6 @@ import { env, base } from './helpers.mjs';
 import { sortTree } from '../src/sort.mjs';
 import { parseTree, formatTree } from '../src/tree.mjs';
 
-// A fake model command: replies come from replies.json, a list per task name, popped in order.
 function setup() {
   const t = env();
   const llm = join(t.root, 'llm.mjs');

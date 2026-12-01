@@ -1,8 +1,3 @@
-// Build the catalogs the bench runs on.
-//   data/catalog-708.json   copy of the installed 708 the answer keys use
-//   data/catalog-<n>.json   708 + unique uninstalled real skills found under the roots (n = total)
-// usage: node catalog.mjs [extraRoot...]     (extra roots are searched too, e.g. a folder of public skills)
-// SKILL.md files are only parsed as text, never executed.
 import { readFileSync, writeFileSync, statSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

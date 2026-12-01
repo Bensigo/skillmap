@@ -1,5 +1,3 @@
-// Grow the skill tree with a model: bootstrap, file, split, regroup (see docs/tree.md).
-// Every step reads the current tree and applies only the difference, so a rerun converges.
 import { parseTree, slug, newNode, findNode, leafPaths, viewTree } from './tree.mjs';
 
 export const DEFAULT_LLM = 'claude -p --model sonnet --tools "" --no-session-persistence --setting-sources "" --strict-mcp-config';
@@ -38,7 +36,6 @@ function parseJson(reply) {
 const isObject = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const str = (x) => (typeof x === 'string' ? x.trim() : '');
 
-// -> Tree of empty leaves, or null
 export function parseBootstrapReply(reply) {
   const tree = parseTree(String(reply ?? '').replace(/```[a-z]*\n?/gi, ''));
   const clear = (n) => ((n.ids = []), n.children.forEach(clear));
@@ -46,7 +43,6 @@ export function parseBootstrapReply(reply) {
   return leafPaths(tree).length ? tree : null;
 }
 
-// -> Map<id, string[]>: at most 2 paths per asked id
 export function parseFileReply(reply, askedIds) {
   const obj = parseJson(reply);
   const out = new Map();
@@ -59,7 +55,6 @@ export function parseFileReply(reply, askedIds) {
   return out;
 }
 
-// -> [{name, when, ids}] with at least 2 sections, or null
 export function parseSplitReply(reply, leafIds) {
   const obj = parseJson(reply);
   const list = Array.isArray(obj) ? obj : obj?.sections;
@@ -79,7 +74,6 @@ export function parseSplitReply(reply, leafIds) {
   return out.filter((s) => s.ids.length).length >= 2 ? out : null;
 }
 
-// -> [{name, when, sections: string[]}] with at least 2 domains, or null
 export function parseRegroupReply(reply, sectionNames) {
   const obj = parseJson(reply);
   const list = Array.isArray(obj) ? obj : obj?.domains;
@@ -100,7 +94,6 @@ export function parseRegroupReply(reply, sectionNames) {
 
 const titleCase = (seg) => seg.replace(/-+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-// The leaf a model-named path points at; a new leaf one level under an existing branch is created.
 function leafFor(tree, rawPath) {
   const segs = String(rawPath).split('/').map(slug).filter(Boolean);
   const node = findNode(tree, segs.join('/'));
@@ -125,7 +118,6 @@ function applyFiling(tree, assignments) {
   return changed;
 }
 
-// `live` are the leaf's installed ids; uninstalled ones ride along in Other.
 function applySplit(leaf, sections, live, ghosts) {
   const placed = new Set(sections.flatMap((s) => s.ids));
   const rest = [...live.filter((id) => !placed.has(id)), ...ghosts];
@@ -201,7 +193,6 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     }
   }
 
-  // Empty leaves are dropped only once nothing is left to file, so a failed filing keeps the bootstrapped sections.
   const unfiled = fresh();
   const count = (nodes) => nodes.reduce((a, n) => a + 1 + count(n.children), 0);
   const nodesBefore = count(work.children);

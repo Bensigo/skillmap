@@ -1,8 +1,3 @@
-// The three skillmap arms, with Sonnet as the agent: flat map, tree map, search only.
-// usage: ARM=flat|tree|search N=<catalog size> [LIMIT=k] [MODEL=sonnet] node arms.mjs   -> data/arm-<arm>-<n>.json
-// BUDGET=<chars> sets the tree map budget (default 8000).
-// VARIANT=<name> writes arm-<name>-<n>.json instead. SET=tune uses the tuning set and writes to data-tune/.
-// Same stored queries (facets) for every arm. TREE_MODULE=<path> overrides src/tree.mjs (tree arm only).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +8,6 @@ const ARM = process.env.ARM;
 const N = process.env.N;
 const MODEL = process.env.MODEL ?? 'sonnet';
 
-// proto/picks.mjs ASK, unchanged.
 const FLAT_ASK = (task, map) => `A coding agent received the message below from its user. It has the installed skills listed in this map, grouped by section. Pick the skills that would materially help with WHAT is being made or changed (a domain, artifact, tool or platform). Process skills (planning, debugging, review, brainstorming) are chosen separately; ignore them.
 
 SKILL MAP:
@@ -43,7 +37,6 @@ ${named.length ? `Skills it already picked from the first view: ${named.join(', 
 MESSAGE:
 ${task.slice(0, 1500)}`;
 
-// proto/hybrid.mjs ASK, with the heading reworded.
 const CHOOSE_ASK = (task, rows) => `A coding agent received the message below. These installed skills might help with WHAT is being made or changed. Keep only the ones that would clearly improve the work; most messages need 0 or 1, never more than 2. A skill that is merely related is noise. Reply with only a JSON array of ids, best first, or [].
 
 MESSAGE:

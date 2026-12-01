@@ -1,7 +1,3 @@
-// Grow today's flat map (the 44-section toc) to a larger catalog the way `skillmap sort` does it now:
-// file unfiled skills into existing sections (new section only when none fits), 120 new skills per model call.
-// usage: N=<catalog size> node flat-baseline.mjs     -> data/flat-<n>.md (built from the largest smaller flat-<m>.md, else toc.local.md)
-// Uses the frozen 3a7ac32 copies of sort/map/twins/dupes, so it never changes with src/.
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { data, priv, loadCatalog, ask } from './lib.mjs';
 import { parseMap, formatMap, viewMap, mergeSort, unsortedIds } from './frozen/map.mjs';
@@ -16,7 +12,6 @@ export function startingMap(n) {
   return prev ? { text: readFileSync(mapFile(prev), 'utf8'), from: `flat-${prev}.md` } : { text: readFileSync(priv('toc.local.md'), 'utf8'), from: 'toc.local.md' };
 }
 
-// The map text an agent reads: the file plus, for skills not filed yet, the "New, not yet sorted" section.
 export function flatText(n, skills) {
   const text = readFileSync(mapFile(n), 'utf8');
   const filed = new Set(parseMap(text).sections.flatMap((s) => s.ids));

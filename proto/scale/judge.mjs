@@ -1,8 +1,3 @@
-// Blind rating and scoring across every arm and catalog size.
-//   node judge.mjs prep    pool each message's kept skills from arm-<name>-<n>.json (any name, all sizes), shuffled, unlabeled
-//   SET=tune reads and writes data-tune/ and uses the tuning set; default is the held-out set and data/.
-//   node judge.mjs run     one Opus rater per message (resumable; JUDGE_MODEL=opus)  -> data/ratings.json
-//   node judge.mjs score   per arm x size table, plus the flat-708 rerun vs the stored 2026-11-29 run
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { data, out, OUT, SET, priv, readJson, writeJson, loadMessages, ask, parseObj, runCached, srcMod } from './lib.mjs';
 
@@ -117,7 +112,6 @@ if (cmd === 'score') {
   console.table(rows);
   console.log('foundUseful = messages with a kept skill rated useful / messages where any arm at any size kept a useful one. tokensRead: chars/4 for map views + find output; native = first-turn prompt tokens (system prompt and skill listing included).');
 
-  // Noise floor: flat at 708 rerun vs the stored hybrid2 run.
   const rerun = SET === 'tune' ? null : runs.find((r) => r.arm === 'flat' && r.n === 708);
   if (rerun) {
     const stored = readJson(priv('hybrid2-sonnet.local.json'));

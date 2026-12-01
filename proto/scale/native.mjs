@@ -1,6 +1,3 @@
-// Native arm: real Claude Code with the catalog installed as project skills; its own listing, its own decision.
-// usage: N=<catalog size> [LIMIT=k] [MODEL=sonnet] node native.mjs
-// Builds data/native-<n>/.claude/skills/<safe>/SKILL.md (frontmatter name rewritten) + names.json (safe -> id).
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { data, loadCatalog, loadMessages, limited, runCmd, runCached } from './lib.mjs';

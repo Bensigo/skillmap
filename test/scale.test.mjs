@@ -26,7 +26,7 @@ test(`map and find stay under 1.5 s with ${N} skills`, () => {
   writeFileSync(t.mapFile, map);
 
   for (const args of [['map'], ['map', 'domain-3'], ['find', '--id', ids[5], `${WORDS[3]} ${WORDS[9]} shared words`]]) {
-    t.run(...args); // warm the file cache
+    t.run(...args);
     const start = performance.now();
     const r = t.run(...args);
     const ms = performance.now() - start;

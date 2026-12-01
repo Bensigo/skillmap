@@ -1,7 +1,3 @@
-// Grow the skill tree for a catalog with sortTree. 708 starts from toc.local.md; each larger size starts from the
-// previous size's tree. Resumable: an existing data/tree-<n>.md is the starting point.
-// usage: N=<catalog size> node build-tree.mjs      -> data/tree-<n>.md   (needs src/tree.mjs and sortTree in src/sort.mjs)
-// TREE_MODULE / SORT_MODULE override the module paths.
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

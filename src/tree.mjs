@@ -1,5 +1,3 @@
-// The skill tree: Node = {name, when, ids: string[], children: Node[]}, ids or children, never both.
-// Tree = {children: Node[]}. A path is the slugs of the names from the top, joined by '/'.
 import { representatives } from './twins.mjs';
 
 export const UNSORTED = 'New, not yet sorted';
@@ -33,7 +31,7 @@ function addChild(parent, node) {
 
 export function parseTree(text) {
   const root = { name: '', when: '', ids: [], children: [] };
-  const stack = [root]; // stack[d] is the open node at depth d
+  const stack = [root];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
@@ -91,12 +89,10 @@ export function leafPaths(tree) {
 
 export const countIds = (n) => (n.children.length ? n.children.reduce((a, c) => a + countIds(c), 0) : new Set(n.ids).size);
 
-// What is installed, seen as the agent sees it: uninstalled ids hidden, twins collapsed to one representative,
-// emptied nodes dropped. `fresh` is the installed skills (one per twin group) that sit in no leaf.
 export function viewTree(tree, skills, groups, score = new Map()) {
   const installed = new Set(skills.map((s) => s.id));
   const { repOf } = representatives(skills, groups, score);
-  const owner = new Map(); // representative -> the id that put it in the tree
+  const owner = new Map();
   const mapped = new Set();
   const walk = (n) => {
     if (n.children.length) {
@@ -129,7 +125,6 @@ export function viewTree(tree, skills, groups, score = new Map()) {
 const headingLine = (n, depth, count) => `${'#'.repeat(depth + 2)} ${n.name}${n.when ? SEP + n.when : ''}${count ? ` (${n.count} skill${n.count === 1 ? '' : 's'})` : ''}`;
 const hint = (path) => `→ skillmap map ${path}`;
 
-// Shape of one render: how many heading levels show, and which leaves show their ids.
 function drawNode(n, depth, state) {
   const leaf = !n.children.length;
   const idsShown = leaf && state.leaves.has(n);
