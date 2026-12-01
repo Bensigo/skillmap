@@ -8,7 +8,6 @@ const OTHER = 'Other';
 
 const line = (s) => `${s.id} :: ${s.description.replace(/\s+/g, ' ').slice(0, 170)}`;
 
-// ---- prompts: the first line names the step ----
 
 export const bootstrapPrompt = (skills) =>
   `TASK: bootstrap\nGroup these agent skills into a table of contents a coding agent will read before searching the catalog. Make 8 to 15 domains, each with 2 to 6 sections. Reply with only Markdown: a line \`## <domain> — <when to look here, 6-14 words>\` for each domain, and under it a line \`### <section> — <when to look here, 6-14 words>\` for each section. No skill ids. Names use the plain words a user would use for that kind of work.\n\nSKILLS:\n${skills.map((s) => s.id).join('\n')}\n`;
@@ -22,7 +21,6 @@ export const splitPrompt = (leaf, skills) =>
 export const regroupPrompt = (nodes) =>
   `TASK: regroup\nA table of contents has ${nodes.length} top-level sections, too many to read at once. Group them under 8 to 12 domains. Reply with only JSON: {"domains": [{"name": "<domain name>", "when": "<when to look here, 6-14 words>", "sections": ["<section name>"]}]}. Every section appears in exactly one domain; use section names exactly as written.\n\nSECTIONS:\n${nodes.map((n) => `- ${n.name}${n.when ? ` — ${n.when}` : ''}`).join('\n')}\n`;
 
-// ---- reply parsers: defensive, never throw ----
 
 function parseJson(reply) {
   const text = String(reply ?? '');
@@ -99,7 +97,6 @@ export function parseRegroupReply(reply, sectionNames) {
   return out.length >= 2 ? out : null;
 }
 
-// ---- steps ----
 
 const titleCase = (seg) => seg.replace(/-+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
@@ -156,7 +153,6 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
   const call = async (prompt) => (calls++, String((await ask(prompt)) ?? ''));
   const fresh = () => viewTree(work, skills, groups).fresh;
 
-  // 1. bootstrap
   if (!work.children.length && skills.length) {
     const next = parseBootstrapReply(await call(bootstrapPrompt(skills)));
     if (next) {
@@ -165,7 +161,6 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     }
   }
 
-  // 2. file
   if (work.children.length) {
     const todo = fresh();
     for (let i = 0; i < todo.length; i += lim.batch) {
@@ -175,7 +170,6 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     }
   }
 
-  // 3. split
   const queue = [];
   const collect = (nodes) => nodes.forEach((n) => (n.children.length ? collect(n.children) : queue.push(n)));
   collect(work.children);
@@ -192,7 +186,6 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     queue.push(...kids.filter((k) => k.ids.length < size));
   }
 
-  // 4. regroup
   if (work.children.length > lim.maxRoot) {
     const domains = parseRegroupReply(await call(regroupPrompt(work.children)), work.children.map((n) => n.name));
     if (domains) {
@@ -208,7 +201,7 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     }
   }
 
-  // 5. drop empty leaves, once nothing is left to file into them
+  // Empty leaves are dropped only once nothing is left to file, so a failed filing keeps the bootstrapped sections.
   const unfiled = fresh();
   const count = (nodes) => nodes.reduce((a, n) => a + 1 + count(n.children), 0);
   const nodesBefore = count(work.children);
