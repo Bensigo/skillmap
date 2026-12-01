@@ -23,6 +23,7 @@ usage:
 
 environment:
   SKILLMAP_HOME   data directory (default ~/.skillmap)
+  SKILLMAP_BUDGET characters that map prints before it shows only headings (default ${DEFAULT_BUDGET})
   SKILLMAP_LLM    shell command that reads a prompt on stdin and prints the reply (used by sort)
 `;
 
@@ -59,8 +60,9 @@ function parse(argv, options, positionals = true) {
 function cmdMap(argv) {
   const { values, positionals } = parse(argv, { budget: { type: 'string' } });
   if (positionals.length > 1) throw new Usage('map takes at most one PATH');
-  const budget = values.budget === undefined ? DEFAULT_BUDGET : Number(values.budget);
-  if (!Number.isInteger(budget) || budget < 1) throw new Usage(`--budget needs a positive whole number, got "${values.budget}"`);
+  const raw = values.budget ?? process.env.SKILLMAP_BUDGET;
+  const budget = raw === undefined || raw === '' ? DEFAULT_BUDGET : Number(raw);
+  if (!Number.isInteger(budget) || budget < 1) throw new Usage(`--budget and SKILLMAP_BUDGET need a positive whole number, got "${raw}"`);
   const { skills, groups } = load();
   const tree = parseTree(readOr(mapFile()));
   try {

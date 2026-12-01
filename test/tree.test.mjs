@@ -119,6 +119,19 @@ test('map rejects a bad budget', () => {
   const t = env();
   assert.equal(t.run('map', '--budget', 'lots').code, 2);
   assert.equal(t.run('map', '--budget', '0').code, 2);
+  t.env = { SKILLMAP_BUDGET: 'lots' };
+  assert.equal(t.run('map').code, 2);
+});
+
+test('SKILLMAP_BUDGET sets the budget, and --budget wins over it', () => {
+  const t = env();
+  bigTree(t);
+  assert.doesNotMatch(t.run('map').out, /→/, 'the default budget prints this tree whole');
+  t.env = { SKILLMAP_BUDGET: '1400' };
+  const tight = t.run('map').out;
+  assert.ok(tight.length <= 1400, `length ${tight.length}`);
+  assert.match(tight, /→ skillmap map /);
+  assert.doesNotMatch(t.run('map', '--budget', '100000').out, /→/);
 });
 
 test('formatTree round-trips parseTree, and a flat map is a depth-1 tree', () => {

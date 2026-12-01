@@ -4,7 +4,7 @@ import { representatives } from './twins.mjs';
 
 export const UNSORTED = 'New, not yet sorted';
 export const UNSORTED_LIMIT = 40;
-export const DEFAULT_BUDGET = 8000;
+export const DEFAULT_BUDGET = 48000;
 const SEP = ' — ';
 const OTHER = 'Other';
 
