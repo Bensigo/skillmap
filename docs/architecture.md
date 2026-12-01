@@ -16,7 +16,7 @@ The order matters. Queries written from the message alone stay independent of th
 
 Reading a list of skills works well, but its cost grows with every skill. The flat map that skillmap used before the tree cost about 7 tokens per skill on every lookup: 19,452 characters at 708 skills and 38,935 at 1,628.
 
-The tree caps the cost of a lookup. When the map is larger than the budget, the agent reads the domain headings, then opens the one or two it needs. With an 8,000-character budget a lookup read about 1,700 characters of map at the top and a few thousand more for each opened path, at both 708 and 1,628 skills.
+The tree does not find more skills than the flat map. It caps the cost of a lookup. When the map is larger than the budget, the agent reads the top of the tree, then opens the one or two parts it needs. With an 8,000-character budget a lookup read about 1,700 characters of map at the top and a few thousand more for each opened path, at both 708 and 1,628 skills.
 
 A tree has one known weakness: when the agent opens the wrong branch, the right skill is out of sight. skillmap answers that with `find`, which searches every installed skill whatever the agent opened. A skill the agent never saw can still come back through its queries.
 

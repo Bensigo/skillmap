@@ -85,16 +85,18 @@ Run on 2026-12-01. Sonnet played the agent in every arm. One Opus rater labelled
 | Native Claude Code | 708 | none | 7 | 19,370 (whole first prompt) |
 | Search only | 708 | none | 55 | 695 |
 | Flat map | 708 | all | 68 | 5,574 |
-| Tree, 8,000 characters | 708 | about 40% | 72 | 1,629 |
+| Tree, 8,000 characters | 708 | 11 domain names, about 9% | 72 | 1,629 |
 | Native Claude Code | 1,628 | none | 15 | 25,200 (whole first prompt) |
 | Search only | 1,628 | none | 75 | 771 |
 | Flat map, two runs | 1,628 | all | 93, 94 | 10,720 |
 | Tree printed whole | 1,628 | all | 94 | 12,186 |
 | Tree, 39,000 characters | 1,628 | 86% | 90 | 10,588 |
 | Tree, 16,000 characters | 1,628 | 34% | 93 | 4,941 |
-| Tree, 8,000 characters, two runs | 1,628 | 17% | 85, 86 | 2,148 |
+| Tree, 8,000 characters, two runs | 1,628 | 11 domain names, about 4% | 85, 86 | 2,148 |
 
 The last four tree rows were added after the rule below was applied. They measure the default, they did not choose it.
+
+The share column is what `skillmap map` printed before the agent opened anything. The 8,000-character rows were first labelled 17% and about 40%, which is the budget's share of the map, not what was printed. `skillmap map` adds a level of headings only when the whole level fits. On the 1,628-skill tree the section level needs about 13,100 characters, so the 8,000-character view printed only the 11 domain names, 1,739 characters. The agent then opened about one path per lookup, and none on 65 of 200. This was corrected on 2026-12-01, after the PR opened.
 
 Noise:
 - Two runs of the same arm differed by 1 to 3 messages.
@@ -115,7 +117,7 @@ What shipped is the tree, with a default budget of 48,000 characters. That defau
 - Up to 48,000 characters, `skillmap map` prints the whole map, which matched the flat map (94 against 93 and 94). At the measured map density that holds up to about 1,700 skills.
 - At about 2,000 skills the default shows about 86% of the map, measured here as the 39,000-character run: 90, about 4 below the flat map.
 - At about 5,000 skills it shows about 34%, measured as the 16,000-character run: 93, level with the flat map at under half its tokens.
-- Somewhere near 10,000 skills it would show about 17%, like the 8,000-character run, which lost about 8.
+- The default shows every section heading only while all of them fit in 48,000 characters. The 1,628-skill tree has about one section per 20 skills, and a section heading takes about 149 characters. If `sort` keeps that rate, the section headings pass 48,000 characters near 6,000 skills. Past that the default shows only the domain names, like the 8,000-character runs, which found about 8 fewer. This point is projected from the 1,628-skill tree, not measured.
 - `SKILLMAP_BUDGET` or `--budget` sets another budget.
 
 These scale points are simulated by showing the same share of a 1,628-skill map. No catalog above 1,628 was run, because the owner chose to use only skills already on this machine.

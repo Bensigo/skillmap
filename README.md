@@ -32,12 +32,14 @@ The same 200 held-out messages went through each method, with Sonnet as the agen
 | skillmap flat map, before this change | 68 | 93 and 94 (two runs) | 10,720 |
 | skillmap tree, whole map shown | | 94 | 12,186 |
 | skillmap tree, 34% of the map shown | | 93 | 4,941 |
-| skillmap tree, 17% of the map shown | 72 | 85 and 86 (two runs) | 2,148 |
+| skillmap tree, 8,000-character view: domain names only | 72 | 85 and 86 (two runs) | 2,148 |
 
+- The tree finds no more skills than the flat map. Printed whole, it holds the same skills and tied. What it saves is tokens: once the map is larger than the budget, the agent reads part of it and opens only what it needs. Below the budget it reads about 14% more than the flat map at 1,628 skills, because of its headings.
 - Claude Code's row is a different task. It gets the message with no instruction to look for a skill, which is what happens today without skillmap.
 - Two runs of the same method differed by 1 to 3 messages. Separate rating passes moved every count by up to 8 but kept the gaps between methods.
-- The rule written before the runs said a cheap 8,000-character tree view would become the default only if it matched the flat map. At 1,628 skills it showed 17% of the map and found about 8 fewer, so it did not.
+- The rule written before the runs said a cheap 8,000-character tree view would become the default only if it matched the flat map. At 1,628 skills it found about 8 fewer, so it did not. `skillmap map` adds a level of headings only when the whole level fits, and the section level needs about 13,100 characters, so that view showed just the 11 domain names: about 4% of the map at 1,628 skills and 9% at 708.
 - The shipped default prints the whole map up to 48,000 characters, about 1,700 skills at this density, and a partial view past that. Views showing 86% and 34% of the map, which is what the default shows at about 2,000 and 5,000 skills, found 90 and 93 against the flat map's 93 and 94. Those runs were added after the rule was applied, and they simulate the larger catalogs on the 1,628-skill one.
+- The default shows every section heading only while all of them fit in 48,000 characters. If `sort` keeps adding about one section per 20 skills, that stops near 6,000 skills. Past that point the default shows domain names only, like the 8,000-character view. That point is projected, not measured.
 
 [docs/tree.md](docs/tree.md) has the plan written before the runs, every run, the noise, and where the tree lost. [docs/findings.md](docs/findings.md) covers the earlier comparison of methods at 708 skills.
 
@@ -56,7 +58,7 @@ flowchart LR
 ```
 
 - **The map is a tree.** Skills sit in sections, and sections sit in domains, stored as Markdown in `~/.skillmap/map.md`. A skill can sit in two sections.
-- **The budget decides how much of the map the agent reads.** `skillmap map` prints the whole map up to 48,000 characters, about 12,000 tokens. Past that, it prints every top-level heading, then lower headings and section ids in order until the budget is used, and marks each hidden part with `→ skillmap map <path>`. The agent opens up to 2 of those. The cost of a lookup stops growing.
+- **The budget decides how much of the map the agent reads.** `skillmap map` prints the whole map up to 48,000 characters, about 12,000 tokens. Past that, it prints every top-level heading, then each lower level of headings only if the whole level fits, then section ids until the budget is used. It marks each hidden part with `→ skillmap map <path>`. The agent opens up to 2 of those. The cost of a lookup stops growing.
 - **Search covers every skill.** `skillmap find` ranks all installed skills by keyword match, whatever the agent opened. A wrong branch in the map does not hide a skill from search.
 - **Twins collapse.** Skills that are copies or versions of each other show as one entry.
 - **New skills work right away.** A skill not in the map yet shows under "New, not yet sorted". `skillmap sort` files it with a model call, splits sections that grow past 40 skills, and groups the top level under domains when it passes 15 entries. It makes no model call when there is nothing to do.
