@@ -101,7 +101,7 @@ Applying the rule fixed above:
 
 Native Claude Code used a catalog skill on 12 of 200 messages at 708 and 21 at 1,628. Of its 200 runs, 186 and 179 ended on their own without one, so the 3-turn cap is not the cause.
 
-Where the 8,000-character tree lost at 1,628: of the 18 messages where the flat map kept a useful skill and the tree did not, the agent opened nothing on 9 (it saw only the 11 domain names), needed a deeper section on 4, and dropped a found skill at the final step on 5. Listing every section name in the top view was tried on the 120-message tuning set and did not help (58 against 62 of 75), so it was reverted.
+Where the 8,000-character tree lost at 1,628: of the 18 messages where the flat map kept a useful skill and the tree did not, the agent opened nothing on 9 (it saw only the 11 domain names), needed a deeper section on 4, dropped a found skill at the final step on 4, and saw the skill without naming it on 1. Listing every section name in the top view was tried on the 120-message tuning set and did not help (58 against 62 of 75), so it was reverted.
 
 What shipped: the tree, with a default budget of 48,000 characters. Up to that size `skillmap map` prints the whole map, which matched the flat map (101 against 99 and 102). Past it, the map shows headings and opens on demand, which caps the tokens a lookup reads. `SKILLMAP_BUDGET` or `--budget` lowers the cap for anyone who prefers fewer tokens over the roughly 7% of useful finds it costs at 1,628 skills. The whole-map run was added after the rule was applied, which is why it is labelled.
 

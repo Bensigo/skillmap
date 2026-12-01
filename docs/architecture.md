@@ -16,7 +16,7 @@ The order matters. Queries written before reading the map found more skills than
 
 Reading a list of skills works well, but its cost grows with every skill. The flat map that skillmap used before the tree cost about 7 tokens per skill on every lookup: 19,452 characters at 708 skills and 38,935 at 1,628.
 
-The tree keeps the cost of a lookup nearly flat. The agent reads about 11 domain headings, then opens the one or two it needs. A lookup reads about 1,700 characters of map at the top and a few thousand more for each opened path, at either size.
+The tree caps the cost of a lookup. When the map is larger than the budget, the agent reads the domain headings, then opens the one or two it needs. With an 8,000-character budget a lookup read about 1,700 characters of map at the top and a few thousand more for each opened path, at both 708 and 1,628 skills.
 
 A tree has one known weakness: when the agent opens the wrong branch, the right skill is out of sight. skillmap answers that with `find`, which searches every installed skill whatever the agent opened. A skill the agent never saw can still come back through its queries.
 
@@ -36,11 +36,13 @@ Three shapes were weighed before building:
 
 ## Rendering the map
 
-`renderTree()` in `src/tree.mjs` prints what `skillmap map [PATH]` shows, within a character budget (default 8,000, about 2,000 tokens, set with `--budget`):
+`renderTree()` in `src/tree.mjs` prints what `skillmap map [PATH]` shows, within a character budget. The default is 48,000 characters, about 12,000 tokens. Set it with `--budget` or `SKILLMAP_BUDGET`.
 
 1. Headings first, one whole level at a time, while the level fits.
 2. Then leaf id lists, in the same order, each list whole or not at all, while they fit.
 3. Every heading whose contents stay hidden ends with its skill count and `→ skillmap map <path>`.
+
+Up to the budget, the agent reads the whole map. At 1,628 skills a whole read found useful skills on 101 of 134 test messages, and an 8,000-character view found 91 to 93 for a fifth of the tokens ([tree.md](tree.md)). The default favours finding; a smaller budget favours cost.
 
 Skills in no leaf appear under `## New, not yet sorted`, so a newly installed skill is usable before anyone sorts it. Uninstalled ids are hidden. A small catalog fits the budget and prints every section and id, exactly like the flat map did.
 
