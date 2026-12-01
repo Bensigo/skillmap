@@ -75,3 +75,36 @@ Decision rule, fixed before the run:
 - The tree ships as the default if, at the largest size, it finds useful skills no worse than flat minus the noise floor, reads at most half of flat's tokens, and beats native by more than the floor. At 708 it must be no worse than flat minus the floor.
 - If search only matches the tree within the floor, it wins, because it is simpler.
 - Any other outcome is reported as it is, and the tree does not become the default.
+
+## What the runs showed
+
+Run on 2026-12-01. One Opus rater labelled every kept skill for every message in a single blind pass: 355 labels over 152 messages, from 11 runs. Sonnet played the agent in every arm. "Found useful" counts messages where a kept skill was labelled useful, out of the 134 messages where any run kept a useful one.
+
+| Arm | Skills | Found useful | Tokens read per lookup | Model calls per lookup |
+|---|---|---|---|---|
+| Native Claude Code | 708 | 7 | 19,370 (whole first prompt) | 2.2 turns |
+| Search only | 708 | 59 | 695 | 0.7 |
+| Flat map | 708 | 78 | 5,574 | 1.8 |
+| Tree, 8,000-character view | 708 | 81 | 1,629 | 2.4 |
+| Native Claude Code | 1,628 | 16 | 25,200 (whole first prompt) | 2.2 turns |
+| Search only | 1,628 | 80 | 771 | 0.7 |
+| Flat map, two runs | 1,628 | 99, 102 | 10,720 | 1.8 |
+| Tree, 8,000-character view, two runs | 1,628 | 91, 93 | 2,148 | 2.4 |
+| Tree printed whole (added after the rule was applied) | 1,628 | 101 | 12,186 | 1.8 |
+
+Noise. Running the same arm twice moved found useful by 2 to 3 messages. Rating the same runs in two separate passes moved it by about 2.
+
+Applying the rule fixed above:
+- At 708 the 8,000-character tree finds as many useful skills as the flat map (81 against 78) and reads 29% of its tokens.
+- At 1,628 it trails the flat map by about 9 messages in both runs, more than the noise, while reading 20% of the tokens. So the 8,000-character tree did not become the default.
+- It beats native Claude Code by about 75 messages and search only by about 12, at both sizes.
+
+Native Claude Code used a catalog skill on 12 of 200 messages at 708 and 21 at 1,628. Of its 200 runs, 186 and 179 ended on their own without one, so the 3-turn cap is not the cause.
+
+Where the 8,000-character tree lost at 1,628: of the 18 messages where the flat map kept a useful skill and the tree did not, the agent opened nothing on 9 (it saw only the 11 domain names), needed a deeper section on 4, and dropped a found skill at the final step on 5. Listing every section name in the top view was tried on the 120-message tuning set and did not help (58 against 62 of 75), so it was reverted.
+
+What shipped: the tree, with a default budget of 48,000 characters. Up to that size `skillmap map` prints the whole map, which matched the flat map (101 against 99 and 102). Past it, the map shows headings and opens on demand, which caps the tokens a lookup reads. `SKILLMAP_BUDGET` or `--budget` lowers the cap for anyone who prefers fewer tokens over the roughly 7% of useful finds it costs at 1,628 skills. The whole-map run was added after the rule was applied, which is why it is labelled.
+
+Above 1,628 skills nothing was measured. At about 7 tokens per skill, a whole-map read would cost about 14k tokens at 2,000 skills and 35k at 5,000. The 48,000-character default stops at about 12k tokens.
+
+Reproduce with the scripts in `proto/scale/` (see `proto/scale/README.md`). The skill catalogs and messages are private and stay on this machine.
