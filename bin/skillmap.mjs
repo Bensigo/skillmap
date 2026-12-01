@@ -129,7 +129,7 @@ async function cmdSort(argv) {
   const { tree, calls, unfiled } = await sortTree(before, skills, askModel, { groups, onStep });
   if (!calls && !steps) return void console.log('Nothing to sort: every installed skill is in the map.');
   if (!steps) throw new Error('model replies held nothing usable; map unchanged');
-  const wasUnfiled = viewTree(before, skills, groups).fresh.length;
+  const wasUnfiled = viewTree(before, skills, groups).unfiled.length;
   console.log(`Sorted with ${calls} model call${calls === 1 ? '' : 's'}: ${wasUnfiled - unfiled.length} skills filed, ${sections(before)} -> ${sections(tree)} sections, ${tree.children.length} top-level.${unfiled.length ? ` ${unfiled.length} skills left unsorted; run \`skillmap sort\` again.` : ''}`);
 }
 

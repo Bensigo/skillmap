@@ -31,21 +31,21 @@ function addChild(parent, node) {
 
 export function parseTree(text) {
   const root = { name: '', when: '', ids: [], children: [] };
-  const stack = [root];
+  const openByDepth = [root];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     const h = line.match(/^(#{2,})\s*(.*)$/);
     if (h) {
-      const depth = Math.min(h[1].length - 1, stack.length);
+      const depth = Math.min(h[1].length - 1, openByDepth.length);
       const i = h[2].indexOf(SEP);
       const name = (i < 0 ? h[2] : h[2].slice(0, i)).trim() || 'Untitled';
       const when = i < 0 ? '' : h[2].slice(i + SEP.length).trim();
-      stack.length = depth;
-      stack.push(addChild(stack[depth - 1], newNode(name, when)));
-    } else if (stack.length > 1 && !line.startsWith('#')) {
+      openByDepth.length = depth;
+      openByDepth.push(addChild(openByDepth[depth - 1], newNode(name, when)));
+    } else if (openByDepth.length > 1 && !line.startsWith('#')) {
       const ids = line.replace(/`|\*\*/g, '').replace(/^[-*]\s+/, '').split(',').map((s) => s.trim()).filter(Boolean);
-      const cur = stack[stack.length - 1];
+      const cur = openByDepth[openByDepth.length - 1];
       if (cur.children.length) addChild(cur, newNode(OTHER, '', ids));
       else cur.ids.push(...ids);
     }
@@ -92,7 +92,7 @@ export const countIds = (n) => (n.children.length ? n.children.reduce((a, c) => 
 export function viewTree(tree, skills, groups, score = new Map()) {
   const installed = new Set(skills.map((s) => s.id));
   const { repOf } = representatives(skills, groups, score);
-  const owner = new Map();
+  const firstIdForRep = new Map();
   const mapped = new Set();
   const walk = (n) => {
     if (n.children.length) {
@@ -104,39 +104,39 @@ export function viewTree(tree, skills, groups, score = new Map()) {
       mapped.add(repOf(id));
       if (!installed.has(id)) continue;
       const r = repOf(id);
-      if (owner.has(r) && owner.get(r) !== id) continue;
-      owner.set(r, id);
+      if (firstIdForRep.has(r) && firstIdForRep.get(r) !== id) continue;
+      firstIdForRep.set(r, id);
       if (!ids.includes(r)) ids.push(r);
     }
     return ids.length ? { ...n, ids } : null;
   };
   const view = { children: tree.children.map(walk).filter(Boolean) };
-  const fresh = [];
+  const unfiled = [];
   const seen = new Set();
   for (const s of skills) {
     const r = repOf(s.id);
     if (mapped.has(r) || seen.has(r)) continue;
     seen.add(r);
-    fresh.push(r);
+    unfiled.push(r);
   }
-  return { tree: view, fresh };
+  return { tree: view, unfiled };
 }
 
 const headingLine = (n, depth, count) => `${'#'.repeat(depth + 2)} ${n.name}${n.when ? SEP + n.when : ''}${count ? ` (${n.count} skill${n.count === 1 ? '' : 's'})` : ''}`;
 const hint = (path) => `→ skillmap map ${path}`;
 
-function drawNode(n, depth, state) {
+function drawNode(n, depth, shown) {
   const leaf = !n.children.length;
-  const idsShown = leaf && state.leaves.has(n);
-  const kidsShown = !leaf && depth + 1 < state.levels;
+  const idsShown = leaf && shown.leavesWithIds.has(n);
+  const kidsShown = !leaf && depth + 1 < shown.headingLevels;
   const needsHint = leaf ? !idsShown : !kidsShown;
   const lines = [headingLine(n, depth, needsHint) + (needsHint ? ` ${hint(n.path)}` : '')];
   if (idsShown) lines.push(n.ids.join(', '));
-  if (kidsShown) for (const c of n.children) lines.push(...drawNode(c, depth + 1, state));
+  if (kidsShown) for (const c of n.children) lines.push(...drawNode(c, depth + 1, shown));
   return lines;
 }
 
-const drawTops = (tops, state) => tops.map((n) => drawNode(n, 0, state).join('\n') + '\n').join('\n');
+const drawTops = (tops, shown) => tops.map((n) => drawNode(n, 0, shown).join('\n') + '\n').join('\n');
 
 function decorate(nodes, prefix) {
   return nodes.map((n) => {
@@ -159,8 +159,8 @@ function nearby(tree, path) {
 const unsortedPath = (path) => ['new', slug(UNSORTED)].includes(splitPath(path).join('-'));
 
 export function renderTree(tree, { skills, groups = [], score = new Map(), path, budget = DEFAULT_BUDGET }) {
-  const { tree: view, fresh } = viewTree(tree, skills, groups, score);
-  const n = fresh.length;
+  const { tree: view, unfiled } = viewTree(tree, skills, groups, score);
+  const n = unfiled.length;
   const trailer = `\n${n} skill${n === 1 ? ' is' : 's are'} not sorted yet. Run \`skillmap sort\` to file ${n === 1 ? 'it' : 'them'}.\n`;
   const unsortedHead = `## ${UNSORTED}`;
 
@@ -169,7 +169,7 @@ export function renderTree(tree, { skills, groups = [], score = new Map(), path,
   if (path !== undefined && path !== '') {
     const node = findNode(view, path);
     if (!node) {
-      if (n && unsortedPath(path)) return `${unsortedHead} (${n} skill${n === 1 ? '' : 's'})\n${fresh.join(', ')}\n`;
+      if (n && unsortedPath(path)) return `${unsortedHead} (${n} skill${n === 1 ? '' : 's'})\n${unfiled.join(', ')}\n`;
       throw new UnknownPath(path, nearby(view, path));
     }
     const segs = splitPath(path);
@@ -177,33 +177,33 @@ export function renderTree(tree, { skills, groups = [], score = new Map(), path,
   } else {
     tops = decorate(view.children, '');
     if (n) {
-      extra = n <= UNSORTED_LIMIT ? `${unsortedHead}\n${fresh.join(', ')}\n` : `${unsortedHead} (${n} skills)\n${hint('new')}\n`;
+      extra = n <= UNSORTED_LIMIT ? `${unsortedHead}\n${unfiled.join(', ')}\n` : `${unsortedHead} (${n} skills)\n${hint('new')}\n`;
       extra = (tops.length ? '\n' : '') + extra + trailer;
     }
   }
 
   const avail = budget - extra.length;
-  const state = { levels: 1, leaves: new Set() };
+  const shown = { headingLevels: 1, leavesWithIds: new Set() };
   const byLevel = [tops];
   while (byLevel[byLevel.length - 1].some((x) => x.children.length)) byLevel.push(byLevel[byLevel.length - 1].flatMap((x) => x.children));
-  const fits = () => drawTops(tops, state).length <= avail;
-  if (path !== undefined && tops.length === 1 && !tops[0].children.length) state.leaves.add(tops[0]);
-  while (state.levels < byLevel.length) {
-    state.levels++;
+  const fits = () => drawTops(tops, shown).length <= avail;
+  if (path !== undefined && tops.length === 1 && !tops[0].children.length) shown.leavesWithIds.add(tops[0]);
+  while (shown.headingLevels < byLevel.length) {
+    shown.headingLevels++;
     if (!fits()) {
-      state.levels--;
+      shown.headingLevels--;
       break;
     }
   }
-  scan: for (let d = 0; d < state.levels; d++) {
+  scan: for (let d = 0; d < shown.headingLevels; d++) {
     for (const leaf of byLevel[d].filter((x) => !x.children.length)) {
-      if (state.leaves.has(leaf)) continue;
-      state.leaves.add(leaf);
+      if (shown.leavesWithIds.has(leaf)) continue;
+      shown.leavesWithIds.add(leaf);
       if (!fits()) {
-        state.leaves.delete(leaf);
+        shown.leavesWithIds.delete(leaf);
         break scan;
       }
     }
   }
-  return drawTops(tops, state) + extra;
+  return drawTops(tops, shown) + extra;
 }

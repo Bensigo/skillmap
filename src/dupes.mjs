@@ -10,7 +10,7 @@ const jaccard = (a, b) => {
 // "design-taste-frontend-v1" and "design-taste-frontend" are versions of one skill.
 const base = (name) => name.replace(/[-_]v\d+$/, '');
 
-const MAX_DF = 50;
+const PAIR_TOKEN_MAX_SKILLS = 50;
 
 export function duplicateGroups(skills, threshold = 0.6) {
   const sets = skills.map((s) => new Set(tokens(skillText(s))));
@@ -27,7 +27,7 @@ export function duplicateGroups(skills, threshold = 0.6) {
   sets.forEach((set, i) => {
     for (const t of set) posting.set(t, [...(posting.get(t) ?? []), i]);
   });
-  const rare = [...posting.values()].filter((p) => p.length > 1 && p.length <= MAX_DF);
+  const rare = [...posting.values()].filter((p) => p.length > 1 && p.length <= PAIR_TOKEN_MAX_SKILLS);
   const peers = skills.map(() => new Set());
   for (const p of rare) for (let a = 0; a < p.length; a++) for (let b = a + 1; b < p.length; b++) peers[p[a]].add(p[b]);
   peers.forEach((js, i) => {

@@ -25,11 +25,15 @@ test(`map and find stay under 1.5 s with ${N} skills`, () => {
   mkdirSync(t.data, { recursive: true });
   writeFileSync(t.mapFile, map);
 
-  for (const args of [['map'], ['map', 'domain-3'], ['find', '--id', ids[5], `${WORDS[3]} ${WORDS[9]} shared words`]]) {
+  const timed = (args) => {
     t.run(...args);
     const start = performance.now();
     const r = t.run(...args);
-    const ms = performance.now() - start;
+    return { r, ms: performance.now() - start };
+  };
+
+  for (const args of [['map'], ['map', 'domain-3'], ['find', '--id', ids[5], `${WORDS[3]} ${WORDS[9]} shared words`]]) {
+    const { r, ms } = timed(args);
     console.log(`  ${args[0]} (${N} skills): ${Math.round(ms)} ms`);
     assert.equal(r.code, 0, r.err);
     assert.ok(ms < 1500, `${args.join(' ')} took ${Math.round(ms)} ms`);

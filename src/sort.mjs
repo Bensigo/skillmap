@@ -6,7 +6,6 @@ const OTHER = 'Other';
 
 const line = (s) => `${s.id} :: ${s.description.replace(/\s+/g, ' ').slice(0, 170)}`;
 
-
 export const bootstrapPrompt = (skills) =>
   `TASK: bootstrap\nGroup these agent skills into a table of contents a coding agent will read before searching the catalog. Make 8 to 15 domains, each with 2 to 6 sections. Reply with only Markdown: a line \`## <domain> — <when to look here, 6-14 words>\` for each domain, and under it a line \`### <section> — <when to look here, 6-14 words>\` for each section. No skill ids. Names use the plain words a user would use for that kind of work.\n\nSKILLS:\n${skills.map((s) => s.id).join('\n')}\n`;
 
@@ -18,7 +17,6 @@ export const splitPrompt = (leaf, skills) =>
 
 export const regroupPrompt = (nodes) =>
   `TASK: regroup\nA table of contents has ${nodes.length} top-level sections, too many to read at once. Group them under 8 to 12 domains. Reply with only JSON: {"domains": [{"name": "<domain name>", "when": "<when to look here, 6-14 words>", "sections": ["<section name>"]}]}. Every section appears in exactly one domain; use section names exactly as written.\n\nSECTIONS:\n${nodes.map((n) => `- ${n.name}${n.when ? ` — ${n.when}` : ''}`).join('\n')}\n`;
-
 
 function parseJson(reply) {
   const text = String(reply ?? '');
@@ -91,10 +89,9 @@ export function parseRegroupReply(reply, sectionNames) {
   return out.length >= 2 ? out : null;
 }
 
-
 const titleCase = (seg) => seg.replace(/-+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-function leafFor(tree, rawPath) {
+function findOrAddLeaf(tree, rawPath) {
   const segs = String(rawPath).split('/').map(slug).filter(Boolean);
   const node = findNode(tree, segs.join('/'));
   if (node) return node.children.length ? null : node;
@@ -109,7 +106,7 @@ function leafFor(tree, rawPath) {
 function applyFiling(tree, assignments) {
   let changed = false;
   for (const [id, paths] of assignments) {
-    for (const leaf of new Set(paths.map((p) => leafFor(tree, p)).filter(Boolean))) {
+    for (const leaf of new Set(paths.map((p) => findOrAddLeaf(tree, p)).filter(Boolean))) {
       if (leaf.ids.includes(id)) continue;
       leaf.ids.push(id);
       changed = true;
@@ -118,9 +115,9 @@ function applyFiling(tree, assignments) {
   return changed;
 }
 
-function applySplit(leaf, sections, live, ghosts) {
+function applySplit(leaf, sections, installedIds, uninstalledIds) {
   const placed = new Set(sections.flatMap((s) => s.ids));
-  const rest = [...live.filter((id) => !placed.has(id)), ...ghosts];
+  const rest = [...installedIds.filter((id) => !placed.has(id)), ...uninstalledIds];
   const kids = sections.map((s) => newNode(s.name, s.when, s.ids));
   if (rest.length) {
     const other = kids.find((k) => slug(k.name) === slug(OTHER));
@@ -143,7 +140,7 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
   let calls = 0;
   const step = () => onStep(structuredClone(work));
   const call = async (prompt) => (calls++, String((await ask(prompt)) ?? ''));
-  const fresh = () => viewTree(work, skills, groups).fresh;
+  const unfiledNow = () => viewTree(work, skills, groups).unfiled;
 
   if (!work.children.length && skills.length) {
     const next = parseBootstrapReply(await call(bootstrapPrompt(skills)));
@@ -154,7 +151,7 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
   }
 
   if (work.children.length) {
-    const todo = fresh();
+    const todo = unfiledNow();
     for (let i = 0; i < todo.length; i += lim.batch) {
       const batch = todo.slice(i, i + lim.batch).map((id) => byId.get(id));
       const reply = await call(filePrompt(leafPaths(work), batch));
@@ -172,8 +169,8 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     const sections = parseSplitReply(await call(splitPrompt(leaf, live.map((id) => byId.get(id)))), live);
     if (!sections) continue;
     const size = live.length;
-    const ghosts = leaf.ids.filter((id) => !byId.has(id));
-    const kids = applySplit(leaf, sections, live, ghosts);
+    const uninstalledIds = leaf.ids.filter((id) => !byId.has(id));
+    const kids = applySplit(leaf, sections, live, uninstalledIds);
     step();
     queue.push(...kids.filter((k) => k.ids.length < size));
   }
@@ -193,7 +190,7 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     }
   }
 
-  const unfiled = fresh();
+  const unfiled = unfiledNow();
   const count = (nodes) => nodes.reduce((a, n) => a + 1 + count(n.children), 0);
   const nodesBefore = count(work.children);
   if (!unfiled.length) work.children = pruneEmpty(work.children);

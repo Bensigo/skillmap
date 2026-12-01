@@ -6,7 +6,7 @@ import { env, base } from './helpers.mjs';
 import { sortTree } from '../src/sort.mjs';
 import { parseTree, formatTree } from '../src/tree.mjs';
 
-function setup() {
+function withScriptedModel() {
   const t = env();
   const llm = join(t.root, 'llm.mjs');
   const log = join(t.root, 'calls.log');
@@ -29,7 +29,7 @@ process.stdout.write(out);
 const BOOT = '```markdown\n## Water and 3D — oceans, shaders\n### Oceans — water shaders\n### Scenes — 3D scenes\n## Web — pages and motion\n### Motion — scroll and animation\n### Hosting — deploy and run\n```';
 
 test('sort builds the tree from nothing, files every skill, and a second sort makes no call', () => {
-  const t = setup();
+  const t = withScriptedModel();
   base(t);
   t.script({
     bootstrap: [BOOT],
@@ -61,7 +61,7 @@ test('sort builds the tree from nothing, files every skill, and a second sort ma
 });
 
 test('sort files only what is new, creates a leaf under a branch, and ignores unknown paths', () => {
-  const t = setup();
+  const t = withScriptedModel();
   base(t);
   t.script({
     bootstrap: [BOOT],
@@ -82,7 +82,7 @@ test('sort files only what is new, creates a leaf under a branch, and ignores un
 });
 
 test('garbage replies leave map.md as it was and exit nonzero', () => {
-  const t = setup();
+  const t = withScriptedModel();
   base(t);
   t.script({ bootstrap: [BOOT], file: [JSON.stringify({ 'ocean-water': ['water-and-3d/oceans'], 'gsap-scroll': ['web/motion'], 'railway-deploy': ['web/hosting'], 'secret-tool': ['web/hosting'], 'design-taste-frontend': ['web/motion'] })] });
   t.run('sort');
@@ -97,7 +97,7 @@ test('garbage replies leave map.md as it was and exit nonzero', () => {
 });
 
 test('a garbage bootstrap writes no map', () => {
-  const t = setup();
+  const t = withScriptedModel();
   base(t);
   t.script({ bootstrap: ['no headings here'] });
   assert.notEqual(t.run('sort').code, 0);
@@ -105,7 +105,7 @@ test('a garbage bootstrap writes no map', () => {
 });
 
 test('a failing model command reports the failure', () => {
-  const t = setup();
+  const t = withScriptedModel();
   base(t);
   t.env = { SKILLMAP_LLM: 'exit 3' };
   const r = t.run('sort');
@@ -114,7 +114,7 @@ test('a failing model command reports the failure', () => {
 });
 
 test('an existing flat map is regrouped, and a big leaf is split, with ids kept', () => {
-  const t = setup();
+  const t = withScriptedModel();
   const ids = [];
   for (let i = 1; i <= 45; i++) {
     const id = `w-${String(i).padStart(2, '0')}`;

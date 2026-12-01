@@ -69,9 +69,9 @@ export function parseObj(text, open = '{', close = '}') {
   try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; }
 }
 
-const BANNED = /eval|test|judge|benchmark|score|candidate|arena|experiment|rubric/i;
+const EVAL_GIVEAWAYS = /eval|test|judge|benchmark|score|candidate|arena|experiment|rubric/i;
 export function organic(templateText) {
-  const m = templateText.match(BANNED);
+  const m = templateText.match(EVAL_GIVEAWAYS);
   if (m) throw new Error(`prompt template contains banned word "${m[0]}"`);
   return templateText;
 }
