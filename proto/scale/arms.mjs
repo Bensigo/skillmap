@@ -1,5 +1,6 @@
 // The three skillmap arms, with Sonnet as the agent: flat map, tree map, search only.
 // usage: ARM=flat|tree|search N=<catalog size> [LIMIT=k] [MODEL=sonnet] node arms.mjs   -> data/arm-<arm>-<n>.json
+// BUDGET=<chars> sets the tree map budget (default 8000).
 // VARIANT=<name> writes arm-<name>-<n>.json instead. SET=tune uses the tuning set and writes to data-tune/.
 // Same stored queries (facets) for every arm. TREE_MODULE=<path> overrides src/tree.mjs (tree arm only).
 import { readFileSync } from 'node:fs';
@@ -66,7 +67,7 @@ async function main() {
     tree = treeMod.parseTree(readFileSync(data(`tree-${N}.md`), 'utf8'));
   }
   const view = (path) => {
-    const r = treeMod.renderTree(tree, { skills, groups: tk.groups, score: new Map(), ...(path ? { path } : {}) });
+    const r = treeMod.renderTree(tree, { skills, groups: tk.groups, score: new Map(), ...(path ? { path } : {}), ...(process.env.BUDGET ? { budget: Number(process.env.BUDGET) } : {}) });
     return typeof r === 'string' ? r : r.text;
   };
   const flatMap = ARM === 'flat' ? flatText(N, skills) : null;
