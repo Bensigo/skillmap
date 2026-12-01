@@ -146,7 +146,7 @@ test('an existing flat map is regrouped, and a big leaf is split, with ids kept'
   writeFileSync(t.mapFile, `## S1 — big\n${ids.join(', ')}\n${small}`);
   t.script({
     split: [JSON.stringify({ sections: [{ name: 'Low', when: 'first half', ids: ids.slice(0, 20) }, { name: 'High', when: 'second half', ids: ids.slice(20, 44) }] })],
-    regroup: [JSON.stringify({ domains: [{ name: 'North', when: 'upper', sections: ['S1', 'S2'] }, { name: 'South', when: 'lower', sections: ['S3'] }] })],
+    regroup: [JSON.stringify({ domains: [{ name: 'North', when: 'upper', sections: ['S1', 'S2'] }, { name: 'South', when: 'lower', sections: Array.from({ length: 15 }, (_, i) => `S${i + 3}`) }] })],
   });
   const r = t.run('sort');
   assert.equal(r.code, 0, r.err);
@@ -181,6 +181,7 @@ test('sortTree: scripted ask, small limits, every step reported, second run asks
   const first = await sortTree({ children: [] }, skills, ask, { limits: { batch: 5, maxLeaf: 4, maxRoot: 2 }, onStep: (t) => steps.push(formatTree(t)) });
   assert.deepEqual(seen, ['bootstrap', 'file', 'file', 'split', 'regroup']);
   assert.equal(first.calls, 5);
+  assert.equal(first.saves, steps.length);
   assert.deepEqual(first.unfiled, []);
   assert.equal(
     formatTree(first.tree),
@@ -189,4 +190,63 @@ test('sortTree: scripted ask, small limits, every step reported, second run asks
   assert.ok(steps.length >= 5 && new Set(steps).size === steps.length, 'each step changed the tree');
   const again = await sortTree(first.tree, skills, () => assert.fail('asked'), { limits: { batch: 5, maxLeaf: 4, maxRoot: 2 } });
   assert.equal(again.calls, 0);
+});
+
+const mk = (ids) => ids.map((id) => ({ id, name: id, clients: ['claude'], hash: `h-${id}`, description: `skill ${id}` }));
+const roundTrips = (tree) => assert.deepEqual(parseTree(formatTree(tree)), { children: tree.children });
+const asked = (prompt) => [...prompt.matchAll(/^(\S+) ::/gm)].map((m) => m[1]);
+
+test('sort creates a new section when the model names one in a flat map', () => {
+  const t = withScriptedModel();
+  base(t);
+  mkdirSync(t.data, { recursive: true });
+  writeFileSync(t.mapFile, '## Water — oceans\nocean-water\n## Web — scroll\ngsap-scroll, railway-deploy, secret-tool, design-taste-frontend\n');
+  t.addSkill('pdf-forms', 'Fill and extract PDF form fields');
+  t.script({ file: ['{"pdf-forms": "Documents"}'] });
+  const r = t.run('sort');
+  assert.equal(r.code, 0, r.err);
+  assert.match(t.readMap(), /## Documents\npdf-forms\n/);
+});
+
+test('a regroup that names a domain Other does not leave two siblings named Other', async () => {
+  const skills = mk(['s1', 's2', 's3', 's4']);
+  const tree = parseTree('## S1\ns1\n## S2\ns2\n## S3\ns3\n## S4\ns4\n');
+  const ask = () => JSON.stringify({ domains: [{ name: 'Other', when: 'misc', sections: ['S1', 'S2'] }, { name: 'Rest', when: 'rest', sections: ['S3'] }] });
+  const r = await sortTree(tree, skills, ask, { limits: { maxRoot: 3 } });
+  assert.equal(r.tree.children.length, 3);
+  roundTrips(r.tree);
+});
+
+test('a split keeps a twin that is not its representative', async () => {
+  const skills = mk(['t', 't-v1', 'a', 'b', 'c', 'd', 'e']);
+  const tree = parseTree('## L\nt-v1, a, b, c, d, e\n');
+  const ask = (prompt) => {
+    const ids = asked(prompt);
+    assert.deepEqual(ids, ['t', 'a', 'b', 'c', 'd', 'e']);
+    return JSON.stringify({ sections: [{ name: 'X', when: '', ids: ['t', 'a', 'b'] }, { name: 'Y', when: '', ids: ['c', 'd', 'e'] }] });
+  };
+  const r = await sortTree(tree, skills, ask, { groups: [['t', 't-v1']], limits: { maxLeaf: 4 } });
+  assert.deepEqual(r.tree.children[0].children.map((k) => k.ids), [['t-v1', 'a', 'b'], ['c', 'd', 'e']]);
+});
+
+test('a regroup that places few sections, or leaves too many roots, changes nothing', async () => {
+  const ids = Array.from({ length: 20 }, (_, i) => `s${i}`);
+  const skills = mk(ids);
+  const text = ids.map((id, i) => `## Sec ${i}\n${id}\n`).join('');
+  const partial = JSON.stringify({ domains: [{ name: 'A', when: '', sections: ['Sec 0'] }, { name: 'B', when: '', sections: ['Sec 1'] }] });
+  const many = JSON.stringify({ domains: ids.map((_, i) => ({ name: `D${i}`, when: '', sections: [`Sec ${i}`] })) });
+  for (const reply of [partial, many]) {
+    const r = await sortTree(parseTree(text), skills, () => reply, { limits: { maxRoot: 5 } });
+    assert.equal(formatTree(r.tree), formatTree(parseTree(text)));
+  }
+});
+
+test('model-written names and when lines cannot rewrite the tree on reparse', async () => {
+  const skills = mk(['a', 'b', 'c', 'd', 'e', 'f']);
+  const tree = parseTree('## L\na, b, c, d, e, f\n');
+  const reply = JSON.stringify({ sections: [{ name: '\n## Pwned', when: '# x\n## y — z', ids: ['a', 'b', 'c'] }, { name: '"Left — right"', when: '', ids: ['d', 'e', 'f'] }] });
+  const r = await sortTree(tree, skills, () => reply, { limits: { maxLeaf: 4 } });
+  roundTrips(r.tree);
+  assert.deepEqual(r.tree.children[0].children.map((k) => [k.name, k.ids.length]), [['Pwned', 3], ['Left - right', 3]]);
+  assert.equal(r.tree.children.length, 1);
 });

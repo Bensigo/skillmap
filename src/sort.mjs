@@ -1,8 +1,8 @@
-import { parseTree, slug, newNode, findNode, leafPaths, viewTree } from './tree.mjs';
+import { parseTree, slug, newNode, findNode, leafPaths, viewTree, addChild, splitPath, OTHER } from './tree.mjs';
+import { representatives } from './twins.mjs';
 
 export const DEFAULT_LLM = 'claude -p --model sonnet --tools "" --no-session-persistence --setting-sources "" --strict-mcp-config';
 export const DEFAULT_LIMITS = { batch: 120, maxLeaf: 40, maxRoot: 15 };
-const OTHER = 'Other';
 
 const line = (s) => `${s.id} :: ${s.description.replace(/\s+/g, ' ').slice(0, 170)}`;
 
@@ -33,6 +33,8 @@ function parseJson(reply) {
 
 const isObject = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const str = (x) => (typeof x === 'string' ? x.trim() : '');
+const clean = (x) => str(x).replace(/\s+/g, ' ').replace(/^(["'`\u201c\u2018])(.*)(["'`\u201d\u2019])$/, '$2').replace(/^#+\s*/, '').trim();
+const cleanName = (x) => clean(x).replaceAll(' \u2014 ', ' - ');
 
 export function parseBootstrapReply(reply) {
   const tree = parseTree(String(reply ?? '').replace(/```[a-z]*\n?/gi, ''));
@@ -61,13 +63,13 @@ export function parseSplitReply(reply, leafIds) {
   const taken = new Set();
   const out = [];
   for (const s of list.slice(0, 8)) {
-    const name = str(s?.name);
+    const name = cleanName(s?.name);
     if (!name || !Array.isArray(s.ids)) continue;
     const ids = s.ids.filter((id) => known.has(id) && !taken.has(id));
     ids.forEach((id) => taken.add(id));
     const same = out.find((o) => slug(o.name) === slug(name));
     if (same) same.ids.push(...ids);
-    else out.push({ name, when: str(s.when), ids });
+    else out.push({ name, when: clean(s.when), ids });
   }
   return out.filter((s) => s.ids.length).length >= 2 ? out : null;
 }
@@ -80,11 +82,11 @@ export function parseRegroupReply(reply, sectionNames) {
   const taken = new Set();
   const out = [];
   for (const d of list) {
-    const name = str(d?.name);
+    const name = cleanName(d?.name);
     if (!name || !Array.isArray(d.sections)) continue;
     const sections = d.sections.map((x) => bySlug.get(slug(str(x)))).filter((n) => n && !taken.has(n));
     sections.forEach((n) => taken.add(n));
-    if (sections.length) out.push({ name, when: str(d.when), sections });
+    if (sections.length) out.push({ name, when: clean(d.when), sections });
   }
   return out.length >= 2 ? out : null;
 }
@@ -92,15 +94,13 @@ export function parseRegroupReply(reply, sectionNames) {
 const titleCase = (seg) => seg.replace(/-+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
 function findOrAddLeaf(tree, rawPath) {
-  const segs = String(rawPath).split('/').map(slug).filter(Boolean);
+  const segs = splitPath(rawPath);
   const node = findNode(tree, segs.join('/'));
   if (node) return node.children.length ? null : node;
-  if (segs.length < 2) return null;
-  const parent = findNode(tree, segs.slice(0, -1).join('/'));
-  if (!parent || !parent.children.length) return null;
-  const leaf = newNode(titleCase(segs[segs.length - 1]));
-  parent.children.push(leaf);
-  return leaf;
+  if (!segs.length) return null;
+  const flat = !tree.children.some((c) => c.children.length);
+  const parent = segs.length === 1 ? (flat ? tree : null) : findNode(tree, segs.slice(0, -1).join('/'));
+  return parent ? addChild(parent, newNode(titleCase(segs[segs.length - 1]))) : null;
 }
 
 function applyFiling(tree, assignments) {
@@ -118,31 +118,41 @@ function applyFiling(tree, assignments) {
 function applySplit(leaf, sections, installedIds, uninstalledIds) {
   const placed = new Set(sections.flatMap((s) => s.ids));
   const rest = [...installedIds.filter((id) => !placed.has(id)), ...uninstalledIds];
-  const kids = sections.map((s) => newNode(s.name, s.when, s.ids));
-  if (rest.length) {
-    const other = kids.find((k) => slug(k.name) === slug(OTHER));
-    if (other) other.ids.push(...rest);
-    else kids.push(newNode(OTHER, '', rest));
-  }
   leaf.ids = [];
-  leaf.children = kids.filter((k) => k.ids.length);
+  leaf.children = [];
+  for (const s of sections) if (s.ids.length) addChild(leaf, newNode(s.name, s.when, s.ids));
+  if (rest.length) {
+    const other = leaf.children.find((k) => slug(k.name) === slug(OTHER));
+    if (other) other.ids.push(...rest);
+    else addChild(leaf, newNode(OTHER, '', rest));
+  }
   return leaf.children;
 }
 
 function pruneEmpty(nodes) {
-  return nodes.filter((n) => ((n.children = pruneEmpty(n.children)), n.ids.length || n.children.length));
+  let removed = 0;
+  const kept = nodes.filter((n) => {
+    const inner = pruneEmpty(n.children);
+    n.children = inner.kept;
+    removed += inner.removed;
+    if (n.ids.length || n.children.length) return true;
+    removed++;
+    return false;
+  });
+  return { kept, removed };
 }
-
-const pruneEmptyOnlyWhenAllFiled = (nodes, unfiled) => (unfiled.length ? nodes : pruneEmpty(nodes));
 
 export async function sortTree(tree, skills, ask, { groups = [], limits = {}, onStep = () => {} } = {}) {
   const lim = { ...DEFAULT_LIMITS, ...limits };
   const byId = new Map(skills.map((s) => [s.id, s]));
-  const work = structuredClone({ children: tree.children });
+  const { repOf } = representatives(skills, groups);
+  const work = { ids: [], ...structuredClone({ children: tree.children }) };
   let calls = 0;
-  const step = () => onStep(structuredClone(work));
+  let saves = 0;
+  const step = () => (saves++, onStep(structuredClone({ children: work.children })));
   const call = async (prompt) => (calls++, String((await ask(prompt)) ?? ''));
   const unfiledNow = () => viewTree(work, skills, groups).unfiled;
+  const shownCount = (ids) => new Set(ids.filter((id) => byId.has(id)).map(repOf)).size;
 
   if (!work.children.length && skills.length) {
     const next = parseBootstrapReply(await call(bootstrapPrompt(skills)));
@@ -166,15 +176,17 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
   collect(work.children);
   while (queue.length) {
     const leaf = queue.shift();
-    const live = viewTree({ children: [leaf] }, skills, groups).tree.children[0]?.ids ?? [];
+    const members = new Map();
+    for (const id of new Set(leaf.ids)) if (byId.has(id)) members.set(repOf(id), [...(members.get(repOf(id)) ?? []), id]);
+    const live = [...members.keys()];
     if (live.length <= lim.maxLeaf) continue;
     const sections = parseSplitReply(await call(splitPrompt(leaf, live.map((id) => byId.get(id)))), live);
     if (!sections) continue;
-    const size = live.length;
-    const uninstalledIds = leaf.ids.filter((id) => !byId.has(id));
-    const kids = applySplit(leaf, sections, live, uninstalledIds);
+    const stored = [...new Set(leaf.ids)];
+    const filed = sections.map((s) => ({ ...s, ids: s.ids.flatMap((r) => members.get(r)) }));
+    const kids = applySplit(leaf, filed, stored.filter((id) => byId.has(id)), stored.filter((id) => !byId.has(id)));
     step();
-    queue.push(...kids.filter((k) => k.ids.length < size));
+    queue.push(...kids.filter((k) => shownCount(k.ids) < live.length));
   }
 
   if (work.children.length > lim.maxRoot) {
@@ -182,21 +194,29 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
     if (domains) {
       const byName = new Map(work.children.map((n) => [n.name, n]));
       const grouped = new Set(domains.flatMap((d) => d.sections));
-      const next = domains.map((d) => ({ ...newNode(d.name, d.when), children: d.sections.map((n) => byName.get(n)) }));
+      const root = { ids: [], children: [] };
+      for (const d of domains) {
+        const domain = addChild(root, newNode(d.name, d.when));
+        for (const name of d.sections) addChild(domain, byName.get(name));
+      }
       const left = work.children.filter((n) => !grouped.has(n.name));
-      if (left.length) next.push({ ...newNode(OTHER), children: left });
-      if (next.length < work.children.length) {
-        work.children = next;
+      if (left.length) {
+        const other = addChild(root, newNode(OTHER));
+        for (const n of left) addChild(other, n);
+      }
+      if (grouped.size >= 0.75 * work.children.length && root.children.length <= lim.maxRoot && root.children.length < work.children.length) {
+        work.children = root.children;
         step();
       }
     }
   }
 
   const unfiled = unfiledNow();
-  const count = (nodes) => nodes.reduce((a, n) => a + 1 + count(n.children), 0);
-  const nodesBefore = count(work.children);
-  work.children = pruneEmptyOnlyWhenAllFiled(work.children, unfiled);
-  if (count(work.children) !== nodesBefore) step();
+  if (!unfiled.length) {
+    const pruned = pruneEmpty(work.children);
+    work.children = pruned.kept;
+    if (pruned.removed) step();
+  }
 
-  return { tree: work, calls, unfiled };
+  return { tree: { children: work.children }, calls, saves, unfiled };
 }
