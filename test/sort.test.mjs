@@ -96,6 +96,24 @@ test('garbage replies leave map.md as it was and exit nonzero', () => {
   }
 });
 
+test('empty bootstrapped sections stay in map.md while filing fails, and a later sort fills them', () => {
+  const t = withScriptedModel();
+  base(t);
+  t.script({ bootstrap: [BOOT], file: ['I cannot help with that.'] });
+  const first = t.run('sort');
+  assert.equal(first.code, 0, first.err);
+  const empty = t.readMap();
+  assert.equal(empty, '## Water and 3D — oceans, shaders\n### Oceans — water shaders\n### Scenes — 3D scenes\n\n## Web — pages and motion\n### Motion — scroll and animation\n### Hosting — deploy and run\n');
+  assert.match(first.out, /5 skills left unsorted/);
+
+  t.script({ file: [JSON.stringify({ 'ocean-water': ['water-and-3d/oceans'], 'gsap-scroll': ['web/motion'], 'railway-deploy': ['web/hosting'], 'secret-tool': ['web/hosting'], 'design-taste-frontend': ['web/motion'] })] });
+  const second = t.run('sort');
+  assert.equal(second.code, 0, second.err);
+  assert.equal(t.tasks().join(), 'bootstrap,file,file');
+  assert.match(t.readMap(), /### Oceans — water shaders\nocean-water\n/);
+  assert.match(t.readMap(), /### Hosting — deploy and run\nrailway-deploy, secret-tool\n/);
+});
+
 test('a garbage bootstrap writes no map', () => {
   const t = withScriptedModel();
   base(t);

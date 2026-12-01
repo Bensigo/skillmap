@@ -133,6 +133,8 @@ function pruneEmpty(nodes) {
   return nodes.filter((n) => ((n.children = pruneEmpty(n.children)), n.ids.length || n.children.length));
 }
 
+const pruneEmptyOnlyWhenAllFiled = (nodes, unfiled) => (unfiled.length ? nodes : pruneEmpty(nodes));
+
 export async function sortTree(tree, skills, ask, { groups = [], limits = {}, onStep = () => {} } = {}) {
   const lim = { ...DEFAULT_LIMITS, ...limits };
   const byId = new Map(skills.map((s) => [s.id, s]));
@@ -193,7 +195,7 @@ export async function sortTree(tree, skills, ask, { groups = [], limits = {}, on
   const unfiled = unfiledNow();
   const count = (nodes) => nodes.reduce((a, n) => a + 1 + count(n.children), 0);
   const nodesBefore = count(work.children);
-  if (!unfiled.length) work.children = pruneEmpty(work.children);
+  work.children = pruneEmptyOnlyWhenAllFiled(work.children, unfiled);
   if (count(work.children) !== nodesBefore) step();
 
   return { tree: work, calls, unfiled };
