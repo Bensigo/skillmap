@@ -62,10 +62,7 @@ async function main() {
     treeMod = await import(process.env.TREE_MODULE ? pathToFileURL(process.env.TREE_MODULE).href : pathToFileURL(join(REPO, 'src/tree.mjs')).href);
     tree = treeMod.parseTree(readFileSync(data(`tree-${N}.md`), 'utf8'));
   }
-  const view = (path) => {
-    const r = treeMod.renderTree(tree, { skills, groups: tk.groups, score: new Map(), ...(path ? { path } : {}), ...(process.env.BUDGET ? { budget: Number(process.env.BUDGET) } : {}) });
-    return typeof r === 'string' ? r : r.text;
-  };
+  const view = (path) => treeMod.renderTree(tree, { skills, groups: tk.groups, score: new Map(), ...(path ? { path } : {}), ...(process.env.BUDGET ? { budget: Number(process.env.BUDGET) } : {}) });
   const flatMap = ARM === 'flat' ? flatText(N, skills) : null;
   if (ARM === 'tree') treeText = view();
 

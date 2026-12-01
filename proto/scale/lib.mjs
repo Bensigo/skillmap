@@ -10,13 +10,13 @@ export { formatCandidates };
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const DATA = join(HERE, 'data');
 export const SET = process.env.SET === 'tune' ? 'tune' : 'test';
-export const OUT = SET === 'tune' ? join(HERE, 'data-tune') : DATA;
+export const OUT = SET === 'tune' ? join(DATA, 'tune') : DATA;
 export const REPO = join(HERE, '..', '..');
-export const PRIV = process.env.PRIV_PROTO ?? '/Users/macbook/work/skillmap/proto';
-mkdirSync(OUT, { recursive: true });
+export const PRIV = process.env.PRIV_PROTO ?? join(REPO, 'proto');
 
 export const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 export const writeJson = (f, v) => {
+  mkdirSync(dirname(f), { recursive: true });
   const tmp = `${f}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(v, null, 1));
   renameSync(tmp, f);

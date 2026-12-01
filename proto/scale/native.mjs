@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { data, loadCatalog, loadMessages, limited, runCmd, runCached, usage } from './lib.mjs';
 
 const USAGE = `N=<catalog size> node native.mjs
@@ -8,6 +9,25 @@ Reads N (required), MODEL (default sonnet), FORCE (set to rebuild the native-<N>
 const N = process.env.N;
 const MODEL = process.env.MODEL ?? 'sonnet';
 const dirOf = (n) => data(`native-${n}`);
+
+const DROPPED_KEYS = /^(hooks|allowed-tools)\s*:/;
+
+export function safeSkillText(text, safe) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return null;
+  const lines = [];
+  let dropping = false;
+  for (const line of m[1].split(/\r?\n/)) {
+    if (DROPPED_KEYS.test(line)) dropping = true;
+    else if (dropping && /^(\s|-)/.test(line)) continue;
+    else dropping = false;
+    if (!dropping) lines.push(line);
+  }
+  const front = lines.join('\n');
+  const fm = /^name:.*$/m.test(front) ? front.replace(/^name:.*$/m, `name: ${safe}`) : `name: ${safe}\n${front}`;
+  const body = text.slice(m[0].length).split(/\r?\n/).filter((line) => !line.trimStart().startsWith('!`')).join('\n');
+  return `---\n${fm}\n---${body}`;
+}
 
 export function buildFolder(n, catalog) {
   const root = dirOf(n);
@@ -22,13 +42,13 @@ export function buildFolder(n, catalog) {
     names[safe] = s.id;
     let text;
     try { text = readFileSync(join(s.path, 'SKILL.md'), 'utf8'); } catch { continue; }
-    const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    if (!m) continue;
-    const fm = /^name:.*$/m.test(m[1]) ? m[1].replace(/^name:.*$/m, `name: ${safe}`) : `name: ${safe}\n${m[1]}`;
-    const out = `---\n${fm}\n---${text.slice(m[0].length)}`;
+    const out = safeSkillText(text, safe);
+    if (out === null) continue;
     mkdirSync(join(root, '.claude/skills', safe), { recursive: true });
     writeFileSync(join(root, '.claude/skills', safe, 'SKILL.md'), out);
   }
+  mkdirSync(join(root, '.claude'), { recursive: true });
+  writeFileSync(join(root, '.claude/settings.json'), JSON.stringify({ disableAllHooks: true }));
   writeFileSync(join(root, 'names.json'), JSON.stringify(names, null, 1));
   return names;
 }
@@ -60,7 +80,7 @@ export function parseStream(out, names, catalogIds) {
   return { initSkills, invoked, shown: [...new Set(ids)], kept, bundled, firstTurnTokens, calls: turnIds.size, resultSubtype: result?.subtype ?? null, costUsd: result?.total_cost_usd ?? null };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!N) usage(USAGE);
   const catalog = loadCatalog(N);
   const names = buildFolder(N, catalog);

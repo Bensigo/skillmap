@@ -39,4 +39,4 @@ const res = await sortTree(parseTree(readFileSync(from, 'utf8')), skills, askMod
   },
 });
 writeFileSync(out, formatTree(res.tree));
-console.log(`wrote data/tree-${n}.md in ${Math.round((Date.now() - t0) / 1000)}s: sortTree calls ${res.calls}, unfiled ${Array.isArray(res.unfiled) ? res.unfiled.length : res.unfiled}, our calls ${JSON.stringify(stats)}`);
+console.log(`wrote data/tree-${n}.md in ${Math.round((Date.now() - t0) / 1000)}s: sortTree calls ${res.calls}, unfiled ${res.unfiled.length}, our calls ${JSON.stringify(stats)}`);

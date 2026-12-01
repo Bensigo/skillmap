@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { data, priv, readJson, writeJson } from './lib.mjs';
 
 const HOME = homedir();
@@ -82,7 +83,7 @@ export function distractors(installed, roots) {
   return { kept, why };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const installed = readJson(priv('catalog.json'));
   writeJson(data('catalog-708.json'), installed);
   const roots = [...DEFAULT_ROOTS, ...process.argv.slice(2).map((r) => resolve(r))];

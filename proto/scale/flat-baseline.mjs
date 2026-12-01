@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { data, priv, loadCatalog, ask, usage } from './lib.mjs';
 import { parseMap, formatMap, viewMap, mergeSort, unsortedIds } from './frozen/map.mjs';
 import { incrementalPrompt, parseAssignments } from './frozen/sort.mjs';
@@ -22,7 +23,7 @@ export function flatText(n, skills) {
   return left.length ? `${text.trimEnd()}\n\n## New, not yet sorted\n${left.join(', ')}\n` : text;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const n = process.env.N;
   if (!n) usage(USAGE);
   const skills = loadCatalog(n);

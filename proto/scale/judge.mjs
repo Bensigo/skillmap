@@ -7,7 +7,7 @@ Reads JUDGE_MODEL (run only, default opus), SET (tune or test, default test), WI
 const cmd = process.argv[2];
 if (!['prep', 'run', 'score'].includes(cmd)) usage(USAGE);
 const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'opus';
-const armFiles = () => readdirSync(OUT).map((f) => f.match(/^arm-(.+)-(\d+)\.json$/)).filter(Boolean).map((m) => ({ arm: m[1], n: Number(m[2]), file: out(m[0]) })).sort((a, b) => a.n - b.n || a.arm.localeCompare(b.arm));
+const armFiles = () => (existsSync(OUT) ? readdirSync(OUT) : []).map((f) => f.match(/^arm-(.+)-(\d+)\.json$/)).filter(Boolean).map((m) => ({ arm: m[1], n: Number(m[2]), file: out(m[0]) })).sort((a, b) => a.n - b.n || a.arm.localeCompare(b.arm));
 
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
