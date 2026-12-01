@@ -6,10 +6,10 @@ skillmap helps a coding agent find the one or two installed skills that would im
 
 Claude Code and Codex tell the model which skills exist by putting a list of them in its context. That list has a size limit.
 
-- Claude Code gives the list about 1% of the context window. When the descriptions do not fit, it drops them, starting with the least-used skills, and keeps only the names.
+- Claude Code gives the list 1% of the model's context window. When it overflows, Claude Code keeps every name and drops descriptions, starting with the skills you use least ([Claude Code docs](https://code.claude.com/docs/en/skills#skill-descriptions-are-cut-short)).
 - Codex, on a machine with 708 skills, removed every description and left 247 skills out of the list entirely (its own startup warning, 2026-11-29).
 
-So with many skills the model chooses from bare names, or does not know a skill exists. In 200 real messages from that machine, Claude Code used one of the installed skills on 12. Given 1,628 skills, it used one on 21. A blind rater found a useful skill among those choices on 7 and 16 messages, out of the 134 where some method found one.
+So with many skills the model chooses from bare names, or does not know a skill exists. On that machine, real Claude Code was given 200 real messages. It used one of the installed skills on 12. With 1,628 skills installed, it used one on 21.
 
 ## What skillmap does
 
@@ -23,17 +23,23 @@ skillmap moves skill choice out of the fixed list and into a short lookup the ag
 
 ## Results
 
-The same 200 held-out messages were run through each method, with Sonnet as the agent. One Opus rater labelled every chosen skill blind, without knowing which method chose it. "Found useful" counts messages with at least one useful pick, out of the 134 where some method found one.
+The same 200 held-out messages went through each method, with Sonnet as the agent. One Opus rater labelled every chosen skill without knowing which method chose it. "Found useful" counts messages with at least one useful pick, out of the 134 where some method found one. The larger catalog is a 708-skill installation plus 920 more real skills found on the same machine.
 
 | Method | 708 skills | 1,628 skills | Tokens read per lookup at 1,628 |
 |---|---|---|---|
-| Claude Code's own skill list | 7 | 16 | 25,200 (whole first prompt) |
-| Keyword search only | 59 | 80 | 771 |
-| skillmap flat map, before this change | 78 | 99 and 102 (two runs) | 10,720 |
-| skillmap tree printed whole, the new default up to 48,000 characters | not run | 101 | 12,186 |
-| skillmap tree, 8,000-character view | 81 | 91 and 93 (two runs) | 2,148 |
+| Claude Code's own skill list, unprompted | 7 | 15 | 25,200 (whole first prompt) |
+| Keyword search only | 55 | 75 | 771 |
+| skillmap flat map, before this change | 68 | 93 and 94 (two runs) | 10,720 |
+| skillmap tree, whole map shown | | 94 | 12,186 |
+| skillmap tree, 34% of the map shown | | 93 | 4,941 |
+| skillmap tree, 17% of the map shown | 72 | 85 and 86 (two runs) | 2,148 |
 
-Two runs of the same method differed by 2 to 3 messages. Under the rule written before the runs, the 8,000-character tree did not become the default, because at 1,628 skills it found about 9 fewer useful skills than the flat map. The default instead prints the whole map up to 48,000 characters. That matched the flat map in one run, added after the rule was applied. Past 48,000 characters the map switches to a partial view, which was measured only at the 8,000-character budget. The 1,628-skill catalog is your 708 plus 920 real skills found elsewhere on the same machine. Nothing above 1,628 skills was measured. [docs/tree.md](docs/tree.md) has the plan, written before the runs, the full table, and what lost where. [docs/findings.md](docs/findings.md) covers the earlier comparison of methods at 708 skills.
+- Claude Code's row is a different task. It gets the message with no instruction to look for a skill, which is what happens today without skillmap.
+- Two runs of the same method differed by 1 to 3 messages. Separate rating passes moved every count by up to 8 but kept the gaps between methods.
+- The rule written before the runs said a cheap 8,000-character tree view would become the default only if it matched the flat map. At 1,628 skills it showed 17% of the map and found about 8 fewer, so it did not.
+- The shipped default prints the whole map up to 48,000 characters, about 1,700 skills at this density, and a partial view past that. Views showing 86% and 34% of the map, which is what the default shows at about 2,000 and 5,000 skills, found 90 and 93 against the flat map's 93 and 94. Those runs were added after the rule was applied, and they simulate the larger catalogs on the 1,628-skill one.
+
+[docs/tree.md](docs/tree.md) has the plan written before the runs, every run, the noise, and where the tree lost. [docs/findings.md](docs/findings.md) covers the earlier comparison of methods at 708 skills.
 
 ## Architecture
 
