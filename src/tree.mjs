@@ -4,11 +4,12 @@ export const UNSORTED = 'New, not yet sorted';
 export const UNSORTED_LIMIT = 40;
 export const DEFAULT_BUDGET = 48000;
 const SEP = ' — ';
-const OTHER = 'Other';
+export const OTHER = 'Other';
 
-export const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+export const slug = (name) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+const segOf = (name, i) => slug(name) || `section-${i + 1}`;
 export const newNode = (name, when = '', ids = []) => ({ name, when, ids, children: [] });
-const splitPath = (path) => String(path ?? '').split('/').map(slug).filter(Boolean);
+export const splitPath = (path) => String(path ?? '').split('/').map(slug).filter(Boolean);
 
 export class UnknownPath extends Error {
   constructor(path, nearby) {
@@ -17,14 +18,14 @@ export class UnknownPath extends Error {
   }
 }
 
-function addChild(parent, node) {
+export function addChild(parent, node) {
   if (parent.ids.length) {
     parent.children.push(newNode(OTHER, '', parent.ids));
     parent.ids = [];
   }
-  const taken = new Set(parent.children.map((c) => slug(c.name)));
+  const taken = new Set(parent.children.map((c, i) => segOf(c.name, i)));
   const base = node.name;
-  for (let n = 2; taken.has(slug(node.name)); n++) node.name = `${base} ${n}`;
+  for (let n = 2; taken.has(segOf(node.name, parent.children.length)); n++) node.name = `${base} ${n}`;
   parent.children.push(node);
   return node;
 }
@@ -65,7 +66,7 @@ export function findNode(tree, path) {
   let kids = tree.children;
   let node = null;
   for (const s of segs) {
-    node = kids.find((c) => slug(c.name) === s);
+    node = kids.find((c, i) => segOf(c.name, i) === s);
     if (!node) return null;
     kids = node.children;
   }
@@ -74,12 +75,12 @@ export function findNode(tree, path) {
 
 export function allPaths(tree) {
   const out = [];
-  const walk = (n, prefix) => {
-    const path = prefix ? `${prefix}/${slug(n.name)}` : slug(n.name);
+  const walk = (n, i, prefix) => {
+    const path = prefix ? `${prefix}/${segOf(n.name, i)}` : segOf(n.name, i);
     out.push({ path, node: n });
-    n.children.forEach((c) => walk(c, path));
+    n.children.forEach((c, j) => walk(c, j, path));
   };
-  tree.children.forEach((n) => walk(n, ''));
+  tree.children.forEach((n, i) => walk(n, i, ''));
   return out;
 }
 
@@ -87,7 +88,12 @@ export function leafPaths(tree) {
   return allPaths(tree).filter((p) => !p.node.children.length).map((p) => ({ path: p.path, when: p.node.when, count: p.node.ids.length }));
 }
 
-export const countIds = (n) => (n.children.length ? n.children.reduce((a, c) => a + countIds(c), 0) : new Set(n.ids).size);
+const collectIds = (n, into) => (n.children.length ? n.children.forEach((c) => collectIds(c, into)) : n.ids.forEach((id) => into.add(id)));
+export const countIds = (n) => {
+  const ids = new Set();
+  collectIds(n, ids);
+  return ids.size;
+};
 
 export function viewTree(tree, skills, groups, score = new Map()) {
   const installed = new Set(skills.map((s) => s.id));
@@ -122,7 +128,7 @@ export function viewTree(tree, skills, groups, score = new Map()) {
   return { tree: view, unfiled };
 }
 
-const headingLine = (n, depth, count) => `${'#'.repeat(depth + 2)} ${n.name}${n.when ? SEP + n.when : ''}${count ? ` (${n.count} skill${n.count === 1 ? '' : 's'})` : ''}`;
+const headingLine = (n, depth, withCount) => `${'#'.repeat(depth + 2)} ${n.name}${n.when ? SEP + n.when : ''}${withCount ? ` (${n.count} skill${n.count === 1 ? '' : 's'})` : ''}`;
 const hint = (path) => `→ skillmap map ${path}`;
 
 function drawNode(n, depth, shown) {
@@ -139,8 +145,8 @@ function drawNode(n, depth, shown) {
 const drawTops = (tops, shown) => tops.map((n) => drawNode(n, 0, shown).join('\n') + '\n').join('\n');
 
 function decorate(nodes, prefix) {
-  return nodes.map((n) => {
-    const path = prefix ? `${prefix}/${slug(n.name)}` : slug(n.name);
+  return nodes.map((n, i) => {
+    const path = prefix ? `${prefix}/${segOf(n.name, i)}` : segOf(n.name, i);
     const out = { ...n, path, count: countIds(n) };
     out.children = decorate(n.children, path);
     return out;
@@ -153,7 +159,7 @@ function nearby(tree, path) {
   const paths = allPaths(tree).map((p) => p.path);
   const score = (p) => (segs.length && p.startsWith(segs[0]) ? 2 : 0) + (last && p.includes(last) ? 1 : 0) + (p.split('/').some((s) => segs.includes(s)) ? 1 : 0);
   const ranked = paths.map((p) => ({ p, s: score(p) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.p.length - b.p.length);
-  return (ranked.length ? ranked.map((x) => x.p) : tree.children.map((c) => slug(c.name))).slice(0, 8);
+  return (ranked.length ? ranked.map((x) => x.p) : tree.children.map((c, i) => segOf(c.name, i))).slice(0, 8);
 }
 
 const unsortedPath = (path) => ['new', slug(UNSORTED)].includes(splitPath(path).join('-'));
@@ -164,15 +170,15 @@ export function renderTree(tree, { skills, groups = [], score = new Map(), path,
   const trailer = `\n${n} skill${n === 1 ? ' is' : 's are'} not sorted yet. Run \`skillmap sort\` to file ${n === 1 ? 'it' : 'them'}.\n`;
   const unsortedHead = `## ${UNSORTED}`;
 
+  const segs = splitPath(path);
   let tops;
   let extra = '';
-  if (path !== undefined && path !== '') {
+  if (segs.length) {
     const node = findNode(view, path);
     if (!node) {
       if (n && unsortedPath(path)) return `${unsortedHead} (${n} skill${n === 1 ? '' : 's'})\n${unfiled.join(', ')}\n`;
       throw new UnknownPath(path, nearby(view, path));
     }
-    const segs = splitPath(path);
     tops = decorate([node], segs.slice(0, -1).join('/'));
   } else {
     tops = decorate(view.children, '');
@@ -187,7 +193,7 @@ export function renderTree(tree, { skills, groups = [], score = new Map(), path,
   const byLevel = [tops];
   while (byLevel[byLevel.length - 1].some((x) => x.children.length)) byLevel.push(byLevel[byLevel.length - 1].flatMap((x) => x.children));
   const fits = () => drawTops(tops, shown).length <= avail;
-  if (path !== undefined && tops.length === 1 && !tops[0].children.length) shown.leavesWithIds.add(tops[0]);
+  if (segs.length && tops.length === 1 && !tops[0].children.length) shown.leavesWithIds.add(tops[0]);
   while (shown.headingLevels < byLevel.length) {
     shown.headingLevels++;
     if (!fits()) {
