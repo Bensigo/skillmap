@@ -10,7 +10,7 @@ skillmap helps a coding agent find the one or two installed skills that would im
 4. `find` returns at most 12 candidates, each with its path and description. The agent keeps the 0 to 2 that clearly help and opens their `SKILL.md` files.
 5. When the user says a result was wrong, or prefers another skill, the agent runs `skillmap feedback`.
 
-The order matters. Queries written before reading the map found more skills than queries written after it, because queries written after the map tend to repeat the map's own words (measured on the tuning set: 44 against 37 of 66 messages).
+The order matters. Queries written from the message alone stay independent of the map, so keyword search can return skills the map hides or the agent did not open.
 
 ## Why a tree, and why search over everything
 

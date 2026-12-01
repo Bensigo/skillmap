@@ -29,10 +29,11 @@ The same 200 held-out messages were run through each method, with Sonnet as the 
 |---|---|---|---|
 | Claude Code's own skill list | 7 | 16 | 25,200 (whole first prompt) |
 | Keyword search only | 59 | 80 | 771 |
-| skillmap, whole map (the default up to 48,000 characters) | 78 | 99 to 102 | 10,720 to 12,186 |
-| skillmap, 8,000-character map view | 81 | 91 to 93 | 2,148 |
+| skillmap flat map, before this change | 78 | 99 and 102 (two runs) | 10,720 |
+| skillmap tree printed whole, the new default up to 48,000 characters | not run | 101 | 12,186 |
+| skillmap tree, 8,000-character view | 81 | 91 and 93 (two runs) | 2,148 |
 
-Two runs of the same method differed by 2 to 3 messages. The 1,628-skill catalog is your 708 plus 920 real skills found elsewhere on the same machine. Nothing above 1,628 skills was measured. [docs/tree.md](docs/tree.md) has the plan, written before the runs, the full table, and what lost where. [docs/findings.md](docs/findings.md) covers the earlier comparison of methods at 708 skills.
+Two runs of the same method differed by 2 to 3 messages. Under the rule written before the runs, the 8,000-character tree did not become the default, because at 1,628 skills it found about 9 fewer useful skills than the flat map. The default instead prints the whole map up to 48,000 characters. That matched the flat map in one run, added after the rule was applied. Past 48,000 characters the map switches to a partial view, which was measured only at the 8,000-character budget. The 1,628-skill catalog is your 708 plus 920 real skills found elsewhere on the same machine. Nothing above 1,628 skills was measured. [docs/tree.md](docs/tree.md) has the plan, written before the runs, the full table, and what lost where. [docs/findings.md](docs/findings.md) covers the earlier comparison of methods at 708 skills.
 
 ## Architecture
 
@@ -49,10 +50,10 @@ flowchart LR
 ```
 
 - **The map is a tree.** Skills sit in sections, and sections sit in domains, stored as Markdown in `~/.skillmap/map.md`. A skill can sit in two sections.
-- **The budget decides how much of the map the agent reads.** `skillmap map` prints the whole map up to 48,000 characters, about 12,000 tokens. Past that, it prints the domain and section headings, and the agent opens up to 2 with `skillmap map <path>`. The cost of a lookup stops growing.
+- **The budget decides how much of the map the agent reads.** `skillmap map` prints the whole map up to 48,000 characters, about 12,000 tokens. Past that, it prints every top-level heading, then lower headings and section ids in order until the budget is used, and marks each hidden part with `→ skillmap map <path>`. The agent opens up to 2 of those. The cost of a lookup stops growing.
 - **Search covers every skill.** `skillmap find` ranks all installed skills by keyword match, whatever the agent opened. A wrong branch in the map does not hide a skill from search.
 - **Twins collapse.** Skills that are copies or versions of each other show as one entry.
-- **New skills work right away.** A skill not in the map yet shows under "New, not yet sorted". `skillmap sort` files it with one model call, splits sections that grow past 40 skills, and groups the top level under domains when it passes 15 entries.
+- **New skills work right away.** A skill not in the map yet shows under "New, not yet sorted". `skillmap sort` files it with a model call, splits sections that grow past 40 skills, and groups the top level under domains when it passes 15 entries. It makes no model call when there is nothing to do.
 - **Feedback is local.** `~/.skillmap/feedback.jsonl` holds one line per verdict. It reorders candidates only for searches that share words with the recorded task.
 
 [docs/architecture.md](docs/architecture.md) explains each part and why it is built that way.
@@ -80,7 +81,7 @@ ln -s "$PWD/bin/skillmap.mjs" ~/.local/bin/skillmap
 | `skillmap map [PATH] [--budget N]` | Prints the map, or the part at `PATH`. `--budget` or `SKILLMAP_BUDGET` sets the character limit (default 48,000). |
 | `skillmap find [--id ID]... [QUERY]...` | Prints up to 12 candidates: the ids you name, the top 4 keyword matches per query, and up to 2 skills you preferred on similar tasks. |
 | `skillmap feedback ID good\|bad [--over OTHER] --task "TEXT"` | Records a verdict. `good --over OTHER` means you preferred `ID` to `OTHER`. |
-| `skillmap sort` | Files new skills into the map with a model, and makes no call when nothing is new. |
+| `skillmap sort` | Files new skills into the map, splits large sections, and groups a long top level, with model calls. Makes no call when there is nothing to do. |
 
 Examples:
 
@@ -94,7 +95,7 @@ Data lives in `~/.skillmap`. Set `SKILLMAP_HOME` to move it.
 
 ## Agent instructions
 
-Paste this into `CLAUDE.md` or `AGENTS.md`:
+Paste this into `CLAUDE.md` or `AGENTS.md`. If you pasted an earlier version, replace it: step 2 now opens the sections marked with →, which a map larger than the budget needs.
 
 ```markdown
 ## Finding skills

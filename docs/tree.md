@@ -26,7 +26,7 @@ The search-only shape is measured as an arm, as the control for whether reading 
 
 ## What the agent sees
 
-`skillmap map [PATH]` renders the node at PATH (the root when omitted) with a character budget, default 8,000 (about 2k tokens), set by `--budget N`:
+`skillmap map [PATH]` renders the node at PATH (the root when omitted) with a character budget, default 8,000 (about 2k tokens), set by `--budget N`. After the runs the default was raised to 48,000; see "What the runs showed".
 
 1. Headings first, breadth first, one level at a time, while the whole level fits. Each heading shows `name — when (N skills)`.
 2. Then leaf id lists, in the same breadth-first order, each leaf all or nothing, while they fit.
@@ -62,7 +62,7 @@ Four ways of choosing skills, run on the same 200 held-out messages at each cata
 | Tree | Reads `skillmap map`, opens up to 2 paths, names up to 3 ids, then `find` and keep at most 2. |
 | Search only | No map: `find` on its queries alone, then keep at most 2. |
 
-Catalog sizes: 708 (installed) and 1,655 (plus 947 unique uninstalled skills already on this disk). On 2026-12-01 the owner chose to use only skills already on this machine, so no public collections are fetched. Above 1,655, accuracy is not measured; tokens per lookup are projected from the measured tokens per skill. Queries come from the stored file written from each message alone, so they are the same for every arm. Sonnet plays the agent in every arm.
+Catalog sizes: 708 (installed) and 1,655 (plus 947 unique uninstalled skills already on this disk). Before the runs, the larger catalog became 1,628: 72 copies of pstack `principle-*` skills, which installed Claude Code hides, were dropped from the filler so they weighed on no arm. On 2026-12-01 the owner chose to use only skills already on this machine, so no public collections are fetched. Above 1,655, accuracy is not measured; tokens per lookup are projected from the measured tokens per skill. Queries come from the stored file written from each message alone, so they are the same for every arm. Sonnet plays the agent in every arm.
 
 Metrics:
 - Found useful: messages where a kept skill was rated useful by one Opus judge, who rates every arm's kept skills per message pooled, shuffled and unlabeled.
@@ -99,9 +99,9 @@ Applying the rule fixed above:
 - At 1,628 it trails the flat map by about 9 messages in both runs, more than the noise, while reading 20% of the tokens. So the 8,000-character tree did not become the default.
 - It beats native Claude Code by about 75 messages and search only by about 12, at both sizes.
 
-Native Claude Code used a catalog skill on 12 of 200 messages at 708 and 21 at 1,628. Of its 200 runs, 186 and 179 ended on their own without one, so the 3-turn cap is not the cause.
+Native Claude Code used a catalog skill on 12 of 200 messages at 708 and 21 at 1,628. 186 and 179 of its runs ended on their own, and 178 and 164 of those used no catalog skill. 14 and 21 runs hit the 3-turn cap, 10 and 15 of them without a catalog skill, so even if every capped run had gone on to a useful skill, native would stay far behind.
 
-Where the 8,000-character tree lost at 1,628: of the 18 messages where the flat map kept a useful skill and the tree did not, the agent opened nothing on 9 (it saw only the 11 domain names), needed a deeper section on 4, dropped a found skill at the final step on 4, and saw the skill without naming it on 1. Listing every section name in the top view was tried on the 120-message tuning set and did not help (58 against 62 of 75), so it was reverted.
+Where the 8,000-character tree lost at 1,628: of the 18 messages where the flat map kept a useful skill and the tree did not, the agent opened nothing on 8 (it saw only the 11 domain names), needed a deeper section on 5, dropped a found skill at the final step on 4, and saw the skill without naming it on 1. These counts use the final rating pass. Listing every section name in the top view was tried on the 120-message tuning set and did not help (58 against 62 of 75), so it was reverted.
 
 What shipped: the tree, with a default budget of 48,000 characters. Up to that size `skillmap map` prints the whole map, which matched the flat map (101 against 99 and 102). Past it, the map shows headings and opens on demand, which caps the tokens a lookup reads. `SKILLMAP_BUDGET` or `--budget` lowers the cap for anyone who prefers fewer tokens over the roughly 7% of useful finds it costs at 1,628 skills. The whole-map run was added after the rule was applied, which is why it is labelled.
 
