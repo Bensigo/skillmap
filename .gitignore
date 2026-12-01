@@ -5,3 +5,5 @@ node_modules/
 .audit/
 
 proto/scale/data/
+proto/scale/data*/
+proto/scale/*.log
