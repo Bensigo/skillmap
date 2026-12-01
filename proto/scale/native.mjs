@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { data, loadCatalog, loadMessages, limited, runCmd, runCached } from './lib.mjs';
+import { data, loadCatalog, loadMessages, limited, runCmd, runCached, usage } from './lib.mjs';
+
+const USAGE = `N=<catalog size> node native.mjs
+Reads N (required), MODEL (default sonnet), FORCE (set to rebuild the native-<N> skill folder even when it exists), LIMIT (run only the first k messages), SET (tune or test, default test), WIDTH (parallel calls, default 8).`;
 
 const N = process.env.N;
 const MODEL = process.env.MODEL ?? 'sonnet';
@@ -58,7 +61,7 @@ export function parseStream(out, names, catalogIds) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  if (!N) throw new Error('set N=<catalog size>');
+  if (!N) usage(USAGE);
   const catalog = loadCatalog(N);
   const names = buildFolder(N, catalog);
   const ids = new Set(catalog.map((s) => s.id));

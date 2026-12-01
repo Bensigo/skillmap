@@ -1,9 +1,13 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { data, priv, loadCatalog, ask, toolkit, REPO } from './lib.mjs';
+import { data, priv, loadCatalog, ask, toolkit, usage, REPO } from './lib.mjs';
+
+const USAGE = `N=<catalog size> node build-tree.mjs
+Reads N (required), TREE_MODULE (path to a tree.mjs, default src/tree.mjs), SORT_MODULE (path to a sort.mjs, default src/sort.mjs).`;
 
 const n = process.env.N;
+if (!n) usage(USAGE);
 const load = (env, rel) => import(pathToFileURL(process.env[env] ?? join(REPO, rel)).href);
 const { parseTree, formatTree } = await load('TREE_MODULE', 'src/tree.mjs');
 const { sortTree } = await load('SORT_MODULE', 'src/sort.mjs');

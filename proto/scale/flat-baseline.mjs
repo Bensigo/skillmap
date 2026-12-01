@@ -1,8 +1,11 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
-import { data, priv, loadCatalog, ask } from './lib.mjs';
+import { data, priv, loadCatalog, ask, usage } from './lib.mjs';
 import { parseMap, formatMap, viewMap, mergeSort, unsortedIds } from './frozen/map.mjs';
 import { incrementalPrompt, parseAssignments } from './frozen/sort.mjs';
 import { duplicateGroups } from './frozen/dupes.mjs';
+
+const USAGE = `N=<catalog size> node flat-baseline.mjs
+Reads N (required).`;
 
 const BATCH = 120;
 const mapFile = (n) => data(`flat-${n}.md`);
@@ -21,6 +24,7 @@ export function flatText(n, skills) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = process.env.N;
+  if (!n) usage(USAGE);
   const skills = loadCatalog(n);
   const byId = new Map(skills.map((s) => [s.id, s]));
   const groups = duplicateGroups(skills);

@@ -1,7 +1,11 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { data, out, OUT, SET, priv, readJson, writeJson, loadMessages, ask, parseObj, runCached, srcMod } from './lib.mjs';
+import { data, out, OUT, SET, priv, readJson, writeJson, loadMessages, ask, parseObj, runCached, srcMod, usage } from './lib.mjs';
+
+const USAGE = `node judge.mjs prep|run|score
+Reads JUDGE_MODEL (run only, default opus), SET (tune or test, default test), WIDTH (parallel calls for run, default 8).`;
 
 const cmd = process.argv[2];
+if (!['prep', 'run', 'score'].includes(cmd)) usage(USAGE);
 const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'opus';
 const armFiles = () => readdirSync(OUT).map((f) => f.match(/^arm-(.+)-(\d+)\.json$/)).filter(Boolean).map((m) => ({ arm: m[1], n: Number(m[2]), file: out(m[0]) })).sort((a, b) => a.n - b.n || a.arm.localeCompare(b.arm));
 

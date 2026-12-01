@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { data, out, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, formatCandidates, REPO } from './lib.mjs';
+import { data, out, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, formatCandidates, usage, REPO } from './lib.mjs';
 import { flatText } from './flat-baseline.mjs';
+
+const USAGE = `ARM=flat|tree|search N=<catalog size> node arms.mjs
+Reads ARM (required), N (required), MODEL (default sonnet), VARIANT (names the output arm-<VARIANT>-<N>.json instead of arm-<ARM>-<N>.json), BUDGET (map budget in characters for the tree arm), TREE_MODULE (tree.mjs path for the tree arm), LIMIT (run only the first k messages), SET (tune or test, default test), WIDTH (parallel calls, default 8).`;
 
 const ARM = process.env.ARM;
 const N = process.env.N;
@@ -48,7 +51,7 @@ ${rows.map((r) => `- ${r.id}: ${r.description}`).join('\n')}`;
 for (const t of [FLAT_ASK('', ''), TREE_ASK1('', ''), TREE_ASK2('', '', []), CHOOSE_ASK('', [])]) organic(t);
 
 async function main() {
-  if (!['flat', 'tree', 'search'].includes(ARM) || !N) throw new Error('set ARM=flat|tree|search and N=<catalog size>');
+  if (!['flat', 'tree', 'search'].includes(ARM) || !N) usage(USAGE);
   const skills = loadCatalog(N);
   const tk = await toolkit(skills);
   const { cands, gold, facets } = loadMessages();

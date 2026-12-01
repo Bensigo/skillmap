@@ -39,6 +39,11 @@ export const loadMessages = () =>
         facets: readJson(priv('facets2-sonnet-toc0.local.json')),
       };
 
+export function usage(text) {
+  process.stderr.write(`usage: ${text.trim()}\n`);
+  process.exit(2);
+}
+
 export const WIDTH = Number(process.env.WIDTH ?? 8);
 
 export function runCmd(cmd, args, { input, cwd, timeout = 240000 } = {}) {
