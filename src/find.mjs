@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { representatives } from './twins.mjs';
+import { formatNote } from './feedback.mjs';
 
 export const CAP = 12;
 export const PER_FACET = 4;
@@ -33,3 +34,12 @@ export function candidates({ skills, search, groups = [], score = new Map(), ids
   const sorted = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(b.r) - rank(a.r) || a.i - b.i).map((x) => x.r);
   return { rows: sorted, unknown };
 }
+
+export const formatCandidates = (rows) =>
+  rows
+    .map((r) => {
+      const tags = [r.twins.length && `twins: ${r.twins.join(', ')}`, r.manualOnly && 'manual only', r.clients.length < 2 && `clients: ${r.clients.join(', ')}`].filter(Boolean);
+      const head = `### ${r.id}${tags.length ? ` (${tags.join('; ')})` : ''}`;
+      return [head, r.path, r.description, r.feedback?.n > 0 && formatNote(r.feedback)].filter(Boolean).join('\n');
+    })
+    .join('\n\n') + '\n';

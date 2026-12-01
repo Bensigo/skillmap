@@ -3,16 +3,13 @@
 // which playbooks route; skillmap's job is domain skills. "None" messages check abstention.
 import { readFileSync, existsSync } from 'node:fs';
 import { duplicateGroups } from '../src/dupes.mjs';
+import { isProcess } from './process.mjs';
 
 const here = (f) => new URL(f, import.meta.url);
 export const catalog = JSON.parse(readFileSync(here('./catalog.json')));
 export const cands = JSON.parse(readFileSync(here('./candidates.local.json')));
 export const rewrites = JSON.parse(readFileSync(here('./rewrites.local.json')));
 const gold = JSON.parse(readFileSync(here('./gold.local.json')));
-
-export const isProcess = (id) =>
-  /^(superpowers|pstack|feature-dev|code-review|claude-md-management):/.test(id) ||
-  ['brainstorming', 'grill-me', 'diagnose', 'to-issues', 'code-review', 'security-review', 'deep-research', 'anthropic-skills:deep-research', 'tdd', 'bensigo-ai-workflow'].includes(id);
 
 const twin = new Map();
 for (const g of duplicateGroups(catalog)) for (const id of g) twin.set(id, g);
