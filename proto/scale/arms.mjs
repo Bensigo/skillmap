@@ -23,12 +23,12 @@ Reply with only JSON: {"sections": ["up to 2 section names worth opening"], "ski
 MESSAGE:
 ${task.slice(0, 1500)}`;
 
-const TREE_ASK1 = (task, map) => `A coding agent received the message below from its user. It has a large set of installed skills. The map below shows them grouped; a heading that ends with "→ skillmap map <path>" has more inside, which can be opened by that path. A line "→ skillmap map <path>/<slug>: a, b, c" names the parts inside that section: put one of the names where <slug> is, to open that part. Pick the skills that would materially help with WHAT is being made or changed (a domain, artifact, tool or platform). Process skills (planning, debugging, review, brainstorming) are chosen separately; ignore them.
+const TREE_ASK1 = (task, map) => `A coding agent received the message below from its user. It has a large set of installed skills. The map below shows them grouped; a heading that ends with "→ skillmap map <path>" has more inside, which can be opened by that path. Pick the skills that would materially help with WHAT is being made or changed (a domain, artifact, tool or platform). Process skills (planning, debugging, review, brainstorming) are chosen separately; ignore them.
 
 SKILL MAP:
 ${map}
 
-Reply with only JSON: {"open": ["up to 2 paths taken from the → lines worth opening"], "skills": ["0 to 3 skill ids you can already see, best first"]}. Use {"open": [], "skills": []} for chit-chat, a yes/no, a status check, or a message that needs no domain help.
+Reply with only JSON: {"open": ["up to 2 paths taken from the → hints worth opening"], "skills": ["0 to 3 skill ids you can already see, best first"]}. Use {"open": [], "skills": []} for chit-chat, a yes/no, a status check, or a message that needs no domain help.
 
 MESSAGE:
 ${task.slice(0, 1500)}`;
