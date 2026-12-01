@@ -25,7 +25,7 @@ export function safeSkillText(text, safe) {
   }
   const front = lines.join('\n');
   const fm = /^name:.*$/m.test(front) ? front.replace(/^name:.*$/m, `name: ${safe}`) : `name: ${safe}\n${front}`;
-  const body = text.slice(m[0].length).split(/\r?\n/).filter((line) => !line.trimStart().startsWith('!`')).join('\n');
+  const body = text.slice(m[0].length).split(/\r?\n/).filter((line) => !line.includes('!`')).join('\n');
   return `---\n${fm}\n---${body}`;
 }
 
