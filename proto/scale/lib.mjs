@@ -6,9 +6,12 @@ import { dirname, join } from 'node:path';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
 export const DATA = join(HERE, 'data');
+// SET=tune reads the tuning set and writes outputs to data-tune/; catalogs, flat and tree maps always come from data/.
+export const SET = process.env.SET === 'tune' ? 'tune' : 'test';
+export const OUT = SET === 'tune' ? join(HERE, 'data-tune') : DATA;
 export const REPO = join(HERE, '..', '..');
 export const PRIV = process.env.PRIV_PROTO ?? '/Users/macbook/work/skillmap/proto';
-mkdirSync(DATA, { recursive: true });
+mkdirSync(OUT, { recursive: true });
 
 export const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 export const writeJson = (f, v) => {
@@ -18,12 +21,27 @@ export const writeJson = (f, v) => {
 };
 export const priv = (name) => join(PRIV, name);
 export const data = (name) => join(DATA, name);
+export const out = (name) => join(OUT, name);
 export const loadCatalog = (n) => readJson(data(`catalog-${n}.json`));
-export const loadMessages = () => ({
-  cands: readJson(priv('candidates2.local.json')),
-  gold: readJson(priv('gold2.local.json')),
-  facets: readJson(priv('facets2-sonnet-toc0.local.json')),
-});
+// Same as isProcess in proto/bench.mjs (not imported: that module reads its inputs when loaded).
+const isProcess = (id) =>
+  /^(superpowers|pstack|feature-dev|code-review|claude-md-management):/.test(id) ||
+  ['brainstorming', 'grill-me', 'diagnose', 'to-issues', 'code-review', 'security-review', 'deep-research', 'anthropic-skills:deep-research', 'tdd', 'bensigo-ai-workflow'].includes(id);
+
+// Held-out set by default: gold entries are {i, domain[]}. SET=tune: the tuning set, whose gold is {i, gold[], why}
+// with process skills mixed in, normalized here to {i, domain[]}.
+export const loadMessages = () =>
+  SET === 'tune'
+    ? {
+        cands: readJson(priv('candidates.local.json')),
+        gold: readJson(priv('gold.local.json')).map((g) => ({ i: g.i, domain: g.gold.filter((id) => !isProcess(id)) })),
+        facets: readJson(priv('facets-sonnet-toc0.local.json')),
+      }
+    : {
+        cands: readJson(priv('candidates2.local.json')),
+        gold: readJson(priv('gold2.local.json')),
+        facets: readJson(priv('facets2-sonnet-toc0.local.json')),
+      };
 
 export const WIDTH = Number(process.env.WIDTH ?? 8);
 

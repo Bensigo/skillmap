@@ -1,13 +1,14 @@
 // Blind rating and scoring across every arm and catalog size.
-//   node judge.mjs prep    pool each message's kept skills from data/arm-*.json (all arms, all sizes), shuffled, unlabeled
+//   node judge.mjs prep    pool each message's kept skills from arm-<name>-<n>.json (any name, all sizes), shuffled, unlabeled
+//   SET=tune reads and writes data-tune/ and uses the tuning set; default is the held-out set and data/.
 //   node judge.mjs run     one Opus rater per message (resumable; JUDGE_MODEL=opus)  -> data/ratings.json
 //   node judge.mjs score   per arm x size table, plus the flat-708 rerun vs the stored 2026-11-29 run
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
-import { data, priv, readJson, writeJson, loadMessages, ask, parseObj, runCached, srcMod } from './lib.mjs';
+import { data, out, OUT, SET, priv, readJson, writeJson, loadMessages, ask, parseObj, runCached, srcMod } from './lib.mjs';
 
 const cmd = process.argv[2];
 const JUDGE_MODEL = process.env.JUDGE_MODEL ?? 'opus';
-const armFiles = () => readdirSync(data('.')).map((f) => f.match(/^arm-(native|flat|tree|search)-(\d+)\.json$/)).filter(Boolean).map((m) => ({ arm: m[1], n: Number(m[2]), file: data(m[0]) })).sort((a, b) => a.n - b.n || a.arm.localeCompare(b.arm));
+const armFiles = () => readdirSync(OUT).map((f) => f.match(/^arm-(.+)-(\d+)\.json$/)).filter(Boolean).map((m) => ({ arm: m[1], n: Number(m[2]), file: out(m[0]) })).sort((a, b) => a.n - b.n || a.arm.localeCompare(b.arm));
 
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -41,14 +42,14 @@ if (cmd === 'prep') {
     i: g.i, message: cands[g.i].prompt,
     skills: [...pool.get(String(g.i))].sort(() => rand() - 0.5).map((id) => ({ id, description: (desc.get(id) ?? '').slice(0, 400) })),
   }));
-  writeJson(data('judge-input.json'), items);
-  console.log(`${items.length} messages, ${items.reduce((n, x) => n + x.skills.length, 0)} skill ratings needed -> data/judge-input.json`);
+  writeJson(out('judge-input.json'), items);
+  console.log(`${items.length} messages, ${items.reduce((n, x) => n + x.skills.length, 0)} skill ratings needed -> judge-input.json in the output dir`);
 }
 
 if (cmd === 'run') {
-  const items = readJson(data('judge-input.json'));
+  const items = readJson(out('judge-input.json'));
   const byKey = new Map(items.map((x) => [String(x.i), x]));
-  await runCached(data('ratings.json'), [...byKey.keys()], async (k) => {
+  await runCached(out('ratings.json'), [...byKey.keys()], async (k) => {
     const x = byKey.get(k);
     const r = await ask(PROMPT(x.message, x.skills), { model: JUDGE_MODEL, timeout: 300000 });
     if (r.err) return { err: r.err };
@@ -60,7 +61,7 @@ if (cmd === 'run') {
 
 if (cmd === 'score') {
   const { gold } = loadMessages();
-  const R = readJson(data('ratings.json'));
+  const R = readJson(out('ratings.json'));
   const label = (i, id) => R[String(i)]?.labels?.[id] ?? null;
   const runs = armFiles().map((a) => ({ ...a, res: readJson(a.file) }));
   const anyUseful = new Set();
@@ -117,7 +118,7 @@ if (cmd === 'score') {
   console.log('foundUseful = messages with a kept skill rated useful / messages where any arm at any size kept a useful one. tokensRead: chars/4 for map views + find output; native = first-turn prompt tokens (system prompt and skill listing included).');
 
   // Noise floor: flat at 708 rerun vs the stored hybrid2 run.
-  const rerun = runs.find((r) => r.arm === 'flat' && r.n === 708);
+  const rerun = SET === 'tune' ? null : runs.find((r) => r.arm === 'flat' && r.n === 708);
   if (rerun) {
     const stored = readJson(priv('hybrid2-sonnet.local.json'));
     const expand = expander(708);

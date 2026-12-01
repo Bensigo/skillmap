@@ -1,10 +1,11 @@
 // The three skillmap arms, with Sonnet as the agent: flat map, tree map, search only.
 // usage: ARM=flat|tree|search N=<catalog size> [LIMIT=k] [MODEL=sonnet] node arms.mjs   -> data/arm-<arm>-<n>.json
+// VARIANT=<name> writes arm-<name>-<n>.json instead. SET=tune uses the tuning set and writes to data-tune/.
 // Same stored queries (facets) for every arm. TREE_MODULE=<path> overrides src/tree.mjs (tree arm only).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { data, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, findText, REPO } from './lib.mjs';
+import { data, out, loadCatalog, loadMessages, limited, ask, parseObj, organic, runCached, toolkit, findText, REPO } from './lib.mjs';
 import { flatText } from './flat-baseline.mjs';
 
 const ARM = process.env.ARM;
@@ -22,12 +23,12 @@ Reply with only JSON: {"sections": ["up to 2 section names worth opening"], "ski
 MESSAGE:
 ${task.slice(0, 1500)}`;
 
-const TREE_ASK1 = (task, map) => `A coding agent received the message below from its user. It has a large set of installed skills. The map below shows them grouped; a heading that ends with "→ skillmap map <path>" has more inside, which can be opened by that path. Pick the skills that would materially help with WHAT is being made or changed (a domain, artifact, tool or platform). Process skills (planning, debugging, review, brainstorming) are chosen separately; ignore them.
+const TREE_ASK1 = (task, map) => `A coding agent received the message below from its user. It has a large set of installed skills. The map below shows them grouped; a heading that ends with "→ skillmap map <path>" has more inside, which can be opened by that path. A line "→ skillmap map <path>/<slug>: a, b, c" names the parts inside that section: put one of the names where <slug> is, to open that part. Pick the skills that would materially help with WHAT is being made or changed (a domain, artifact, tool or platform). Process skills (planning, debugging, review, brainstorming) are chosen separately; ignore them.
 
 SKILL MAP:
 ${map}
 
-Reply with only JSON: {"open": ["up to 2 paths taken from the → hints worth opening"], "skills": ["0 to 3 skill ids you can already see, best first"]}. Use {"open": [], "skills": []} for chit-chat, a yes/no, a status check, or a message that needs no domain help.
+Reply with only JSON: {"open": ["up to 2 paths taken from the → lines worth opening"], "skills": ["0 to 3 skill ids you can already see, best first"]}. Use {"open": [], "skills": []} for chit-chat, a yes/no, a status check, or a message that needs no domain help.
 
 MESSAGE:
 ${task.slice(0, 1500)}`;
@@ -96,7 +97,7 @@ async function main() {
       const o = parseObj(r.text);
       if (!o) return { ...rec, err: 'unparseable' };
       picks = valid(o.skills).slice(0, 3);
-      const paths = (Array.isArray(o.open) ? o.open : []).filter((p) => typeof p === 'string').map((p) => p.replace(/^.*skillmap map\s+/, '').replace(/^→\s*/, '').trim()).filter((p) => p && treeMod.findNode(tree, p)).slice(0, 2);
+      const paths = (Array.isArray(o.open) ? o.open : []).filter((p) => typeof p === 'string').map((p) => p.replace(/^.*skillmap map\s+/, '').replace(/^→\s*/, '').replace(/:.*$/, '').trim()).filter((p) => p && treeMod.findNode(tree, p)).slice(0, 2);
       rec.opened = paths;
       if (paths.length) {
         const views = paths.map((p) => { const v = view(p); rec.chars.map += v.length; return `### skillmap map ${p}\n${v}`; }).join('\n\n');
@@ -122,7 +123,7 @@ async function main() {
     }
     return rec;
   };
-  await runCached(data(`arm-${ARM}-${N}.json`), keys, lookup, { label: `${ARM}-${N}` });
+  await runCached(out(`arm-${process.env.VARIANT || ARM}-${N}.json`), keys, lookup, { label: `${ARM}-${N}` });
 }
 
 main();
