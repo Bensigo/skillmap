@@ -19,11 +19,13 @@ usage:
   skillmap find [--id ID]... [FACET]...          print candidates: named ids plus keyword hits per facet query
   skillmap feedback ID good|bad [--over OTHER] --task "TEXT"
                                                  record that a suggestion helped or did not
-  skillmap sort                                  build or grow the map with model calls; no calls when nothing is new
+  skillmap sort                                  files new skills, splits large sections and groups a long top level;
+                                                 no model call when there is nothing to do
 
 environment:
   SKILLMAP_HOME   data directory (default ~/.skillmap)
-  SKILLMAP_BUDGET characters that map prints before it shows only headings (default ${DEFAULT_BUDGET})
+  SKILLMAP_BUDGET characters map may print (default ${DEFAULT_BUDGET}); map prints every top-level heading, then lower
+                  headings and section ids in order until the budget is used
   SKILLMAP_LLM    shell command that reads a prompt on stdin and prints the reply (used by sort)
 `;
 

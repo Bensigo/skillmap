@@ -250,3 +250,10 @@ test('model-written names and when lines cannot rewrite the tree on reparse', as
   assert.deepEqual(r.tree.children[0].children.map((k) => [k.name, k.ids.length]), [['Pwned', 3], ['Left - right', 3]]);
   assert.equal(r.tree.children.length, 1);
 });
+
+test('help says when sort calls the model and how map spends its budget', () => {
+  const out = env().run('--help').out;
+  assert.match(out, /files new skills, splits large sections and groups a long top level/);
+  assert.match(out, /no model call when there is nothing to do/);
+  assert.match(out, /every top-level heading, then lower\s+headings and section ids in order until the budget is used/);
+});
