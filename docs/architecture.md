@@ -42,7 +42,7 @@ Three shapes were weighed before building:
 2. Then leaf id lists, in the same order, each list whole or not at all, while they fit.
 3. Every heading whose contents stay hidden ends with its skill count and `→ skillmap map <path>`.
 
-Up to the budget, the agent reads the whole map. At 1,628 skills a whole read found useful skills on 101 of 134 test messages, and an 8,000-character view found 91 to 93 for a fifth of the tokens ([tree.md](tree.md)). The default favours finding; a smaller budget favours cost.
+Up to the budget, the agent reads the whole map. At 1,628 skills a whole read found useful skills as often as the flat map, a view showing a third of the map came within 1 at under half the tokens, and a view showing a sixth found about 8 fewer ([tree.md](tree.md)). The default favours finding; a smaller budget favours cost.
 
 Skills in no leaf appear under `## New, not yet sorted`, so a newly installed skill is usable before anyone sorts it. Uninstalled ids are hidden. A small catalog fits the budget and prints every section and id, exactly like the flat map did.
 
